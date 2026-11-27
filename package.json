@@ -1,0 +1,14 @@
+{
+  "name": "ops-webs",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.cjs",
+    "start": "node dev-server.cjs",
+    "prepare:hap": "node scripts/prepare-hap.cjs",
+    "test": "node --test tests/local.test.cjs"
+  }
+}

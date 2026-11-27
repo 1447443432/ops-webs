@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<base href="/">
+<meta name="description" content="运维工具集：容器配置 Base64 编解码、密码生成器与 Prometheus 采集配置生成器，全部在浏览器本地完成。">
+<title>运维工具集 · Ops Toolkit</title>
+<link rel="icon" type="image/png" href="favicon.png?v=30">
+<script src="theme-init.js?v=30"></script>
+<link rel="stylesheet" href="styles.css?v=30">
+</head>
+<body>
+<div class="access-gate" id="accessGate">
+  <div class="access-gate-card">
+    <p class="access-gate-title" id="accessGateTitle" data-i18n="gate.checking">正在校验访问策略…</p>
+    <p class="access-gate-msg" id="accessGateMsg" hidden></p>
+    <button type="button" class="btn btn-primary" id="accessRetryBtn" data-i18n="gate.retry" hidden>重试</button>
+  </div>
+</div>
+
+<main class="setup-screen" id="setupScreen" aria-labelledby="setupTitle" hidden></main>
+
+<header class="topbar" hidden>
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">&gt;_</span>
+    <div class="brand-text">
+      <h1 data-i18n="siteName">运维工具集</h1>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <div class="account-area" id="accountArea"></div>
+    <button type="button" class="ghost-toggle" id="themeToggle" data-i18n-aria-label="themeToggleAria">
+      <span class="toggle-icon" aria-hidden="true">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4.2"></circle>
+          <path d="M12 2.5v2.2M12 19.3v2.2M4.3 4.3l1.6 1.6M18.1 18.1l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.3 19.7l1.6-1.6M18.1 5.9l1.6-1.6"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.4 14.6A8.6 8.6 0 1 1 9.4 3.6a7 7 0 0 0 11 11Z"></path>
+        </svg>
+      </span>
+      <span id="themeToggleText">深色</span>
+    </button>
+    <details class="language-menu" id="languageMenu">
+      <summary class="ghost-toggle" id="langToggle" data-i18n-aria-label="langToggleAria">
+      <span class="toggle-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3Z"></path>
+        </svg>
+      </span>
+        <span id="languageName">中文</span>
+        <span class="language-chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="language-options">
+        <button type="button" data-language="zh" lang="zh-CN">中文</button>
+        <button type="button" data-language="en" lang="en">English</button>
+        <button type="button" data-language="ja" lang="ja">日本語</button>
+      </div>
+    </details>
+    <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="toolNav">
+      <span class="nav-toggle-bars" aria-hidden="true"></span>
+      <span class="nav-toggle-text" data-i18n="navTools">工具</span>
+    </button>
+  </div>
+</header>
+
+<div class="shell" hidden>
+  <nav class="sidebar" id="toolNav" aria-label="工具导航" data-i18n-aria-label="navAria">
+    <div class="nav-heading">
+      <p class="nav-group-label" data-i18n="navTools">工具</p>
+      <button type="button" class="nav-control nav-collapse" id="navCollapse" aria-controls="navToolsContent" aria-expanded="true" aria-label="收起侧栏">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/><path class="nav-collapse-arrow" d="m16 9-3 3 3 3"/></svg>
+        <span class="nav-collapse-tip" aria-hidden="true">收起侧栏</span>
+      </button>
+    </div>
+    <div class="nav-tools-content" id="navToolsContent">
+      <div class="nav-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+        <input type="search" id="navSearch" placeholder="搜索工具" aria-label="搜索工具" autocomplete="off">
+      </div>
+      <div id="navItems"></div>
+      <div class="nav-pager" id="navPager" hidden>
+        <button type="button" class="nav-control" id="navPrev" aria-label="上一页" title="上一页">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+        </button>
+        <span class="nav-page-count" id="navPageCount" role="status"></span>
+        <button type="button" class="nav-control" id="navNext" aria-label="下一页" title="下一页">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="sidebar-footer"><span class="version">v1.0.0</span></div>
+  </nav>
+
+  <main class="work" id="workArea">
+
+    <!-- 工具一：配置文件 Base64 编码（默认首屏） -->
+    <section class="panel base64-panel" id="panel-encode" aria-label="配置文件 Base64 编码" data-i18n-aria-label="encode.title" data-panel="encode">
+      <div class="panel-head">
+        <div>
+          <h2 data-i18n="encode.title">配置文件 Base64 编码</h2>
+          <p class="panel-desc" data-i18n="encode.desc">将容器内文件路径和配置内容转换为 HAP 环境变量。</p>
+        </div>
+        <span class="local-badge" data-i18n="common.localBadge">全部计算在浏览器本地完成，数据不会上传</span>
+      </div>
+
+      <div class="tool-card editor-card">
+        <div class="encode-path-row">
+          <div class="row-head">
+            <h3><label for="encodePath" data-i18n="encode.pathLabel">容器内文件路径</label></h3>
+            <button type="button" class="btn btn-secondary btn-small clear-btn" id="clearEncodeBtn" data-i18n="common.clearAll">清空全部</button>
+          </div>
+          <input type="text" id="encodePath" class="path-input" placeholder="/usr/local/MDPrivateDeployment/integrate/appextensions.json" autocomplete="off" spellcheck="false" aria-describedby="encodeError">
+          <p class="input-feedback" id="encodeError" role="status" aria-atomic="true"></p>
+        </div>
+        <div class="two-col">
+          <section class="split-pane">
+            <div class="row-head">
+              <h3><label for="encodeContent" data-i18n="encode.contentLabel">配置文件内容</label></h3>
+            </div>
+            <textarea id="encodeContent" class="soft-area" rows="11" data-i18n-placeholder="encode.contentPlaceholder" placeholder="粘贴配置内容" spellcheck="false"></textarea>
+          </section>
+          <section class="split-pane">
+            <div class="row-head">
+              <h3 data-i18n="encode.resultTitle">生成的环境变量</h3>
+              <button type="button" class="btn btn-secondary btn-small" id="copyEncodeBtn" disabled data-i18n="common.copy">复制</button>
+            </div>
+            <div class="dark-panel">
+              <pre class="dark-code" id="encodeResultPre"><code id="encodeResult"></code></pre>
+              <p class="dark-placeholder" id="encodePlaceholder" data-i18n="encode.placeholder">填写文件路径并粘贴配置内容后，自动生成环境变量</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- 工具二：配置文件 Base64 解码 -->
+    <section class="panel base64-panel" id="panel-decode" aria-label="配置文件 Base64 解码" data-i18n-aria-label="decode.title" data-panel="decode" hidden>
+      <div class="panel-head">
+        <div>
+          <h2 data-i18n="decode.title">配置文件 Base64 解码</h2>
+          <p class="panel-desc" data-i18n="decode.desc">将 HAP 环境变量还原为容器内文件路径和配置内容。</p>
+        </div>
+        <span class="local-badge" data-i18n="common.localBadge">全部计算在浏览器本地完成，数据不会上传</span>
+      </div>
+
+      <div class="tool-card editor-card decode-card">
+        <section class="decode-input-pane">
+          <div class="row-head">
+            <h3><label for="decodeInput" data-i18n="decode.inputLabel">环境变量</label></h3>
+            <button type="button" class="btn btn-secondary btn-small clear-btn" id="clearDecodeBtn" data-i18n="common.clearAll">清空全部</button>
+          </div>
+          <textarea id="decodeInput" class="dark-input" rows="12" data-i18n-placeholder="decode.inputPlaceholder" placeholder="粘贴完整的环境变量" spellcheck="false" aria-describedby="decodeInputError"></textarea>
+          <div class="input-feedback" id="decodeInputError" role="status" aria-atomic="true"></div>
+        </section>
+
+        <section class="decode-output-pane">
+          <div class="row-head">
+            <h3><label for="decodePath" data-i18n="decode.pathLabel">容器内文件路径</label></h3>
+            <button type="button" class="btn btn-secondary btn-small" id="copyPathBtn" disabled data-i18n="common.copy">复制</button>
+          </div>
+          <input type="text" id="decodePath" readonly data-i18n-placeholder="decode.pathPlaceholder" placeholder="解码后显示文件路径">
+
+          <div class="row-head spaced">
+            <h3><label for="decodeBody" data-i18n="decode.contentLabel">配置文件内容</label></h3>
+            <button type="button" class="btn btn-secondary btn-small" id="copyBodyBtn" disabled data-i18n="common.copy">复制</button>
+          </div>
+          <textarea id="decodeBody" class="readonly-area" readonly rows="10" data-i18n-placeholder="decode.contentPlaceholder" placeholder="解码后显示配置内容"></textarea>
+          <p class="field-msg" id="decodeBodyError"></p>
+        </section>
+      </div>
+    </section>
+
+    <!-- 工具三：密码生成器 -->
+    <section class="panel" id="panel-password" aria-label="密码生成器" data-i18n-aria-label="password.title" data-panel="password" hidden>
+      <div class="password-layout">
+        <div class="tool-card pwd-card">
+          <header class="pwd-header">
+            <h2 data-i18n="password.title">密码生成器</h2>
+            <p data-i18n="password.desc">使用浏览器加密安全随机源生成密码，结果只存在于当前页面内存中。</p>
+          </header>
+          <div class="pwd-card-body">
+            <div class="pwd-result-row">
+              <code class="pwd-value" id="pwdResult" aria-live="polite"></code>
+              <p class="pwd-empty" id="pwdEmpty" data-i18n="password.emptyTitle">密码将在这里显示</p>
+              <button type="button" class="btn btn-secondary" id="copyPwdBtn" disabled data-i18n="common.copy">复制</button>
+            </div>
+
+            <div class="field">
+              <div class="row-head">
+                <span class="field-label" data-i18n="password.lengthLabel">密码长度</span>
+                <input type="number" id="pwdLengthNum" class="pwd-length-input" min="8" max="64" step="1" value="12" inputmode="numeric" data-i18n-aria-label="password.lengthInputAria">
+              </div>
+              <div class="length-row">
+                <input type="range" id="pwdLengthRange" min="8" max="64" step="1" value="12" data-i18n-aria-label="password.lengthRangeAria">
+              </div>
+              <span class="field-msg" id="pwdLengthMsg"></span>
+            </div>
+
+            <div class="field">
+              <span class="field-label" data-i18n="password.charset">字符集</span>
+              <div class="pwd-sets-grid">
+                <label class="check-tile"><input type="checkbox" id="setUpper" checked> <span data-i18n="password.upper">大写 (A-Z)</span></label>
+                <label class="check-tile"><input type="checkbox" id="setLower" checked> <span data-i18n="password.lower">小写 (a-z)</span></label>
+                <label class="check-tile"><input type="checkbox" id="setDigits" checked> <span data-i18n="password.digits">数字 (0-9)</span></label>
+                <label class="check-tile"><input type="checkbox" id="setSymbols" checked> <span data-i18n="password.symbols">特殊符号</span></label>
+              </div>
+              <span class="field-msg" id="pwdSetsMsg"></span>
+            </div>
+
+            <div class="pwd-settings">
+              <div class="field">
+                <label class="field-label" for="symbolChars" data-i18n="password.symbolRange">特殊符号范围</label>
+                <input type="text" id="symbolChars" value="-_" autocomplete="off" spellcheck="false">
+              </div>
+              <div class="field pwd-exclude">
+                <label class="check"><input type="checkbox" id="excludeAmbiguous" checked> <span data-i18n="password.exclude">排除易混淆字符</span></label>
+                <input type="text" id="ambiguousChars" value="iIl1l0oO" autocomplete="off" spellcheck="false" data-i18n-aria-label="password.ambiguousAria">
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block" id="regeneratePwdBtn" data-i18n="password.regenerate">重新生成</button>
+            <p class="field-msg pwd-notice" id="pwdNotice" hidden></p>
+            <p class="field-msg" id="pwdError"></p>
+          </div>
+
+          <details class="history" id="pwdHistory">
+            <summary data-i18n="password.history">生成历史</summary>
+            <div class="history-list" id="pwdHistoryList"></div>
+            <div class="history-actions">
+              <button type="button" class="btn btn-ghost btn-small" id="clearHistoryBtn" data-i18n="password.clearHistory">清空历史</button>
+            </div>
+          </details>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- 工具四：Prometheus 采集配置生成器（分组表单式，导航最后） -->
+    <section class="panel" id="panel-prometheus" aria-label="Prometheus 采集配置生成器" data-i18n-aria-label="prom.title" data-panel="prometheus" hidden>
+      <div class="panel-head">
+        <div>
+          <h2 data-i18n="prom.title">Prometheus 采集配置生成器</h2>
+          <p class="panel-desc" data-i18n="prom.desc">按固定监控分组录入抓取目标，实时生成 prometheus.yml 中可直接粘贴的 scrape_configs 片段。</p>
+        </div>
+        <div class="panel-head-actions">
+          <span class="local-badge" data-i18n="common.localBadge">全部计算在浏览器本地完成，数据不会上传</span>
+          <button type="button" class="btn btn-secondary clear-btn" id="clearPromBtn" data-i18n="prom.clearAll">一键清空</button>
+        </div>
+      </div>
+
+      <div class="prom-layout">
+        <div class="prom-groups" id="promGroups">
+
+          <article class="group-card is-off" data-group="server">
+            <header class="group-head">
+              <div class="group-title">
+                <h3 data-i18n="prom.groupServer">服务器资源监控</h3>
+                <p data-i18n="prom.groupServerDesc">主机、虚拟机等基础资源指标</p>
+              </div>
+              <button type="button" class="switch" role="switch" aria-checked="false" data-group-toggle="server" aria-label="启用 服务器资源监控">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-text">未启用</span>
+              </button>
+            </header>
+            <div class="group-body">
+              <label class="group-list-label" for="promList-server" data-i18n="prom.listServer">服务器清单</label>
+              <textarea id="promList-server" data-group-list="server" rows="4" spellcheck="false" data-i18n-placeholder="prom.sampleServer" placeholder="172.17.31.241;nginx-01
+172.17.31.242;nginx-02;True" disabled></textarea>
+              <p class="group-format" data-i18n="prom.formatServer">格式：ip[:port];名称;是否隐藏。端口默认 59100；第三段为 True 时跳过该条。</p>
+              <p class="group-example" data-i18n="prom.exampleServer">示例：172.17.31.241;nginx-01、172.17.31.242;nginx-02;True</p>
+              <div class="group-msgs" data-group-msgs="server" aria-live="polite"></div>
+            </div>
+          </article>
+
+          <article class="group-card is-off" data-group="kafka">
+            <header class="group-head">
+              <div class="group-title">
+                <h3 data-i18n="prom.groupKafka">kafka 监控</h3>
+                <p data-i18n="prom.groupKafkaDesc">Kafka broker 与 JMX 指标</p>
+              </div>
+              <button type="button" class="switch" role="switch" aria-checked="false" data-group-toggle="kafka" aria-label="启用 kafka 监控">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-text">未启用</span>
+              </button>
+            </header>
+            <div class="group-body">
+              <label class="group-list-label" for="promList-kafka" data-i18n="prom.listKafka">kafka 清单</label>
+              <textarea id="promList-kafka" data-group-list="kafka" rows="4" spellcheck="false" data-i18n-placeholder="prom.sampleKafka" placeholder="172.17.30.241;True
+172.17.30.242:9102" disabled></textarea>
+              <p class="group-format" data-i18n="prom.formatKafka">格式：ip[:port];名称;是否隐藏。端口默认 59102；第三段为 True 时跳过该条。</p>
+              <p class="group-example" data-i18n="prom.exampleKafka">示例：172.17.30.241、172.17.30.242:9102;broker-2</p>
+              <div class="group-msgs" data-group-msgs="kafka" aria-live="polite"></div>
+            </div>
+          </article>
+
+          <article class="group-card is-off" data-group="cadvisor">
+            <header class="group-head">
+              <div class="group-title">
+                <h3 data-i18n="prom.groupCadvisor">docker cadvisor 监控</h3>
+                <p data-i18n="prom.groupCadvisorDesc">容器资源使用指标</p>
+              </div>
+              <button type="button" class="switch" role="switch" aria-checked="false" data-group-toggle="cadvisor" aria-label="启用 docker cadvisor 监控">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-text">未启用</span>
+              </button>
+            </header>
+            <div class="group-body">
+              <label class="group-list-label" for="promList-cadvisor" data-i18n="prom.listCadvisor">cadvisor 清单</label>
+              <textarea id="promList-cadvisor" data-group-list="cadvisor" rows="4" spellcheck="false" data-i18n-placeholder="prom.sampleCadvisor" placeholder="172.17.30.241;True
+172.17.30.242:9101" disabled></textarea>
+              <p class="group-format" data-i18n="prom.formatCadvisor">格式：ip[:port];名称;是否隐藏。端口默认 59101；第三段为 True 时跳过该条。</p>
+              <p class="group-example" data-i18n="prom.exampleCadvisor">示例：172.17.30.241、172.17.30.242:9101;cadvisor-2</p>
+              <div class="group-msgs" data-group-msgs="cadvisor" aria-live="polite"></div>
+            </div>
+          </article>
+
+          <article class="group-card is-off" data-group="kubernetes">
+            <header class="group-head">
+              <div class="group-title">
+                <h3 data-i18n="prom.groupKubernetes">kubernetes metrics 监控</h3>
+                <p data-i18n="prom.groupKubernetesDesc">集群组件与节点指标</p>
+              </div>
+              <button type="button" class="switch" role="switch" aria-checked="false" data-group-toggle="kubernetes" aria-label="启用 kubernetes metrics 监控">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-text">未启用</span>
+              </button>
+            </header>
+            <div class="group-body">
+              <label class="group-list-label" for="promList-kubernetes" data-i18n="prom.listKubernetes">kubernetes 清单</label>
+              <textarea id="promList-kubernetes" data-group-list="kubernetes" rows="4" spellcheck="false" data-i18n-placeholder="prom.sampleKubernetes" placeholder="10.0.0.8:9100;node-1
+10.0.0.9:9100" disabled></textarea>
+              <p class="group-format" data-i18n="prom.formatKubernetes">格式：ip:port;名称;是否隐藏。本组没有默认端口，必须写完整端口；第三段为 True 时跳过该条。</p>
+              <p class="group-example" data-i18n="prom.exampleKubernetes">示例：10.0.0.8:9100;node-1、10.0.0.9:9100</p>
+              <div class="group-msgs" data-group-msgs="kubernetes" aria-live="polite"></div>
+            </div>
+          </article>
+
+        </div>
+
+        <section class="yaml-panel" id="yamlPanel" aria-label="prometheus.yml">
+          <header class="yaml-head">
+            <div class="yaml-file"><span class="yaml-dot" aria-hidden="true"></span>prometheus.yml</div>
+            <div class="yaml-actions">
+              <button type="button" class="btn btn-ghost btn-small" id="copyYamlBtn" disabled data-i18n="common.copy">复制</button>
+              <button type="button" class="btn btn-ghost btn-small" id="downloadYamlBtn" disabled data-i18n="common.download">下载</button>
+              <button type="button" class="btn btn-ghost btn-small" id="fullscreenYamlBtn" aria-pressed="false" data-i18n="common.fullscreen">全屏</button>
+            </div>
+          </header>
+          <pre class="yaml-pre" id="yamlPre"><code id="yamlPlain"></code></pre>
+          <div class="yaml-empty" id="yamlEmpty">
+            <p class="yaml-empty-title" data-i18n="prom.emptyTitle">尚无可生成的有效目标</p>
+            <p data-i18n="prom.emptyDesc">启用至少一个分组，并在清单中填写有效目标，即可实时生成 scrape_configs 片段。</p>
+            <p class="yaml-empty-example" data-i18n="prom.emptyExample">示例：172.17.31.241;nginx-01</p>
+            <p class="yaml-status" id="yamlStatus" hidden></p>
+          </div>
+          <footer class="yaml-foot" data-i18n="prom.panelFoot">固定值：metrics_path /metrics · scheme http · scrape_interval 15s</footer>
+        </section>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-external" data-panel="external" hidden>
+      <div class="panel-head">
+        <div>
+          <h2 id="extTitle">外部模块</h2>
+          <p class="panel-desc" id="extDesc"></p>
+        </div>
+        <div class="panel-head-actions external-actions">
+          <button type="button" class="btn btn-ghost external-action" id="extRefresh" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.6 8a7 7 0 0 1 11.6-2L20 12M4 12l2.8 6A7 7 0 0 0 18.4 16"/></svg>
+            <span id="extRefreshLabel">刷新当前页</span>
+          </button>
+          <a class="btn btn-ghost external-action" id="extOpen" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9m7-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/></svg>
+            <span id="extOpenLabel">新标签页</span>
+          </a>
+        </div>
+      </div>
+      <div class="tool-card" id="extBody"></div>
+    </section>
+
+    <section class="panel" id="panel-empty" data-panel="empty" hidden>
+      <div class="panel-head"><div><h2 id="emptyTitle"></h2><p class="panel-desc" id="emptyDesc"></p></div></div>
+      <div class="tool-card"><button type="button" class="btn btn-primary btn-small" id="emptyAdminBtn" hidden>前往管理</button></div>
+    </section>
+
+    <section class="panel" id="panel-login" data-panel="login" hidden>
+      <div id="loginBody"></div>
+    </section>
+
+    <section class="panel" id="panel-account-password" data-panel="account-password" hidden>
+      <div id="passwordBody"></div>
+    </section>
+
+    <section class="panel" id="panel-admin" data-panel="admin" hidden>
+      <div id="adminBody"></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="i18n.js?v=30"></script>
+<script src="tools-core.js?v=30"></script>
+<script src="module-icons.js?v=30"></script>
+<script src="site-auth.js?v=30"></script>
+<script src="site-admin.js?v=30"></script>
+<script src="app.js?v=30"></script>
+</body>
+</html>

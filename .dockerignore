@@ -1,0 +1,12 @@
+**
+!dev-server.cjs
+!frontend/
+!frontend/**
+!functions/
+!functions/auth/
+!functions/auth/app.js
+!functions/site/
+!functions/site/app.js
+!archive/
+!archive/platform/
+!archive/platform/**

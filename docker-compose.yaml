@@ -1,0 +1,14 @@
+services:
+  ops-toolkit:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OPS_TOOLKIT_HOST_PORT:-8787}:8787"
+    environment:
+      OPS_TOOLKIT_BASE_PATH: "${OPS_TOOLKIT_BASE_PATH:-}"
+      OPS_TOOLKIT_PUBLIC_ORIGIN: "${OPS_TOOLKIT_PUBLIC_ORIGIN:-}"
+    volumes:
+      - ops-toolkit-data:/data
+
+volumes:
+  ops-toolkit-data:

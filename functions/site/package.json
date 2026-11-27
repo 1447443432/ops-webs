@@ -1,0 +1,8 @@
+{
+  "name": "mingo-site-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "运维工具站 site 组件",
+  "main": "app.js",
+  "engines": { "node": ">=22" }
+}
