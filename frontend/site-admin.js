@@ -51,9 +51,7 @@
       policyError: null,
       notice: {},
       busy: false,
-      loading: { modules: false, accounts: false, policy: false },
-      accountCreateOpen: false,
-      accountDraft: null
+      loading: { modules: false, accounts: false, policy: false }
     };
 
     var root = document.createElement('div');
@@ -648,7 +646,6 @@
         '<button type="button" class="btn btn-primary btn-small" data-act="account-create-open">' + escapeHtml(T('accountNew')) + '</button>' +
         '<button type="button" class="btn btn-ghost btn-small" data-act="refresh-accounts">' + escapeHtml(T('refreshList')) + '</button>' +
         '</div>' +
-        (view.accountCreateOpen ? accountCreateForm() : '') +
         (view.accounts.length === 0
           ? '<p class="hint">' + escapeHtml(T('accountsEmpty')) + '</p>'
           : '<div class="admin-list account-list"><div class="admin-row admin-head-row">' +
@@ -659,27 +656,76 @@
       bindAccounts(target);
     }
 
-    function accountCreateForm() {
-      var draft = view.accountDraft || {};
-      return '<form class="admin-form" id="accountCreateForm">' +
-        '<div class="form-grid">' +
-        '<div class="field"><label class="field-label" for="acctName">' + escapeHtml(T('accountLabel')) + '</label>' +
-        '<input type="text" id="acctName" name="account" maxlength="64" autocomplete="off" value="' + escapeHtml(draft.account || '') + '"></div>' +
-        '<div class="field"><label class="field-label" for="acctPassword">' + escapeHtml(T('passwordLabel')) + '</label>' +
-        '<input type="password" id="acctPassword" name="password" autocomplete="new-password"></div>' +
-        '<div class="field"><label class="check"><input type="checkbox" name="isAdmin"' + (draft.isAdmin ? ' checked' : '') + '> <span>' +
-        escapeHtml(T('isAdminLabel')) + '</span></label></div>' +
-        '</div>' +
-        '<div class="btn-row"><button type="submit" class="btn btn-primary btn-small">' + escapeHtml(T('save')) + '</button>' +
-        '<button type="button" class="btn btn-ghost btn-small" data-act="account-create-cancel">' + escapeHtml(T('cancel')) + '</button></div>' +
-        '</form>';
+    function openAccountDialog(trigger) {
+      if (view.busy || root.querySelector('.module-dialog[open]')) return;
+      var dialog = document.createElement('dialog');
+      dialog.className = 'module-dialog account-create-dialog';
+      dialog.setAttribute('aria-labelledby', 'accountCreateTitle');
+      var required = '<span class="module-required" aria-hidden="true">' + escapeHtml(T('formRequired')) + '</span>';
+      dialog.innerHTML = '<form class="module-dialog-form">' +
+        '<header class="module-dialog-header"><h3 id="accountCreateTitle">' + escapeHtml(T('accountNew')) + '</h3>' +
+        '<button type="button" class="btn btn-ghost btn-small module-dialog-close" data-close aria-label="' + escapeHtml(T('close')) + '">&times;</button></header>' +
+        '<div class="module-dialog-body">' +
+        '<div class="field"><label class="field-label" for="acctName">' + escapeHtml(T('accountLabel')) + required + '</label>' +
+        '<input type="text" id="acctName" name="account" maxlength="64" pattern=".*\\S.*" autocomplete="off" required autofocus></div>' +
+        '<div class="field"><label class="field-label" for="acctPassword">' + escapeHtml(T('passwordLabel')) + required + '</label>' +
+        '<input type="password" id="acctPassword" name="password" autocomplete="new-password" required></div>' +
+        '<label class="check"><input type="checkbox" name="isAdmin"><span>' + escapeHtml(T('isAdminLabel')) + '</span></label>' +
+        '<p class="field-msg" data-module-error role="alert"></p></div>' +
+        '<footer class="module-form-footer"><div class="btn-row"><button type="button" class="btn btn-ghost" data-close>' + escapeHtml(T('cancel')) + '</button>' +
+        '<button type="submit" class="btn btn-primary">' + escapeHtml(T('save')) + '</button></div></footer></form>';
+
+      var form = dialog.querySelector('form');
+      var submit = form.querySelector('[type="submit"]');
+      var closeButtons = dialog.querySelectorAll('[data-close]');
+      var error = dialog.querySelector('[role="alert"]');
+      closeButtons.forEach(function (button) { button.addEventListener('click', function () { dialog.close(); }); });
+      dialog.addEventListener('cancel', function (event) { if (submit.disabled) event.preventDefault(); });
+      dialog.addEventListener('close', function () {
+        dialog.remove();
+        if (trigger.isConnected) trigger.focus();
+      }, { once: true });
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (view.busy) return;
+        var data = new FormData(form);
+        error.textContent = '';
+        view.busy = true;
+        submit.disabled = true;
+        submit.textContent = T('saving');
+        closeButtons.forEach(function (button) { button.disabled = true; });
+        try {
+          await api().post('/api/auth/admin/accounts', {
+            account: String(data.get('account') || '').trim(),
+            password: String(data.get('password') || ''),
+            isAdmin: data.has('isAdmin')
+          });
+          dialog.close();
+          toast(T('accountCreated'));
+          requestData('accounts');
+        } catch (err) {
+          if (err.status === 401) {
+            dialog.close();
+            ctx.onSessionExpired();
+          } else {
+            error.textContent = mapWriteError(err);
+          }
+        } finally {
+          view.busy = false;
+          submit.disabled = false;
+          submit.textContent = T('save');
+          closeButtons.forEach(function (button) { button.disabled = false; });
+        }
+      });
+
+      root.appendChild(dialog);
+      dialog.showModal();
     }
 
     function bindAccounts(target) {
       var openBtn = target.querySelector('[data-act="account-create-open"]');
-      if (openBtn) openBtn.addEventListener('click', function () { view.accountCreateOpen = true; accountsTab(target); });
-      var cancelBtn = target.querySelector('[data-act="account-create-cancel"]');
-      if (cancelBtn) cancelBtn.addEventListener('click', function () { view.accountCreateOpen = false; view.accountDraft = null; accountsTab(target); });
+      if (openBtn) openBtn.addEventListener('click', function () { openAccountDialog(openBtn); });
       var refreshBtn = target.querySelector('[data-act="refresh-accounts"]');
       if (refreshBtn) refreshBtn.addEventListener('click', function () { requestData('accounts'); });
 
@@ -719,30 +765,6 @@
         });
       });
 
-      var form = target.querySelector('#accountCreateForm');
-      if (form) {
-        form.addEventListener('submit', function (event) {
-          event.preventDefault();
-          if (view.busy) return;
-          var data = new FormData(form);
-          var payload = {
-            account: String(data.get('account') || '').trim(),
-            password: String(data.get('password') || ''),
-            isAdmin: data.get('isAdmin') === 'on'
-          };
-          view.accountDraft = { account: payload.account, isAdmin: payload.isAdmin };
-          runWrite('accounts', function () { return api().post('/api/auth/admin/accounts', payload); }, T('accountCreated'))
-            .then(function (ok) {
-              if (ok) {
-                view.accountCreateOpen = false;
-                view.accountDraft = null;
-                requestData('accounts');
-              } else {
-                accountsTab(target);
-              }
-            });
-        });
-      }
     }
 
     function openResetModal(account, target) {

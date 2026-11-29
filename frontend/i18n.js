@@ -32,7 +32,7 @@
       themeDark: '深色',
       themeLight: '浅色',
 
-      'gate.checking': '正在校验访问策略…',
+      'gate.checking': '正在加载工具站…',
       'gate.failedTitle': '暂时无法校验访问策略',
       'gate.failedMsg': '无法读取本站访问策略，请检查网络连接后重试。',
       'gate.retry': '重试',
@@ -126,7 +126,7 @@
       'password.historyCleared': '已清空生成历史',
 
       'prom.title': 'Prometheus 采集配置生成器',
-      'prom.desc': '按监控分组录入目标，实时生成 scrape_configs 片段。',
+      'prom.desc': '按监控分组录入目标，实时生成 prometheus.yaml。',
       'prom.groupServer': '服务器资源监控',
       'prom.groupServerDesc': '主机、虚拟机等基础资源指标',
       'prom.groupKafka': 'kafka 监控',
@@ -138,20 +138,26 @@
       'prom.listServer': '服务器清单',
       'prom.listKafka': 'kafka 清单',
       'prom.listCadvisor': 'cadvisor 清单',
-      'prom.listKubernetes': 'kubernetes 清单',
+      'prom.kubernetesMaster': 'Master IP 或域名',
+      'prom.kubernetesApiPort': 'API 端口',
+      'prom.kubernetesMetricsPort': 'Metrics 端口',
+      'prom.kubernetesToken': 'Token 文件路径',
+      'prom.kubernetesTls': '生成的 Kubernetes API 配置会跳过 TLS 证书验证，以兼容自签名证书。',
+      'prom.fieldError': '{field}：{reason}',
+      'prom.lineCount': '共 {n} 行',
+      'prom.showCommand': '写入命令',
+      'err.promKubernetesHost': '请输入 IP 地址或域名，端口请单独填写。',
+      'err.promTokenPath': '请输入 Prometheus 可读取的绝对文件路径。',
       'prom.placeholder': 'ip[:port];名称;是否隐藏',
       'prom.sampleServer': '172.17.31.241;nginx-01\n172.17.31.242;nginx-02;True',
       'prom.sampleKafka': '172.17.30.241;True\n172.17.30.242:9102',
       'prom.sampleCadvisor': '172.17.30.241;True\n172.17.30.242:9101',
-      'prom.sampleKubernetes': '10.0.0.8:9100;node-1\n10.0.0.9:9100',
       'prom.formatServer': '格式：ip[:port];名称;是否隐藏。端口默认 59100；第三段为 True 时跳过该条。',
       'prom.formatKafka': '格式：ip[:port];名称;是否隐藏。端口默认 59102；第三段为 True 时跳过该条。',
       'prom.formatCadvisor': '格式：ip[:port];名称;是否隐藏。端口默认 59101；第三段为 True 时跳过该条。',
-      'prom.formatKubernetes': '格式：ip:port;名称;是否隐藏。本组没有默认端口，必须写完整端口；第三段为 True 时跳过该条。',
       'prom.exampleServer': '示例：172.17.31.241;nginx-01、172.17.31.242;nginx-02;True',
       'prom.exampleKafka': '示例：172.17.30.241、172.17.30.242:9102;broker-2',
       'prom.exampleCadvisor': '示例：172.17.30.241、172.17.30.242:9101;cadvisor-2',
-      'prom.exampleKubernetes': '示例：10.0.0.8:9100;node-1、10.0.0.9:9100',
       'prom.enabled': '已启用',
       'prom.disabled': '未启用',
       'prom.enableGroup': '启用 {group}',
@@ -162,13 +168,14 @@
       'prom.skipped': '已跳过 {n} 条隐藏目标。',
       'prom.duplicates': '{n} 条重复目标已自动去重，保留首次出现。',
       'prom.emptyTitle': '尚无可生成的有效目标',
-      'prom.emptyDesc': '启用至少一个分组，并在清单中填写有效目标，即可实时生成 scrape_configs 片段。',
+      'prom.emptyDesc': '启用至少一个分组，并填写有效目标，即可生成配置。',
       'prom.emptyExample': '示例：172.17.31.241;nginx-01',
       'prom.fixErrors': '请先修正分组清单中的错误：共 {n} 处。',
-      'prom.panelFoot': '固定值：metrics_path /metrics · scheme http · scrape_interval 15s',
-      'prom.downloaded': '已下载 prometheus.yml',
+      'prom.panelFoot': '已有配置？请先备份，再合并需要的采集任务。',
+      'prom.commandFoot': '运行此命令会覆盖现有配置文件，请先备份。',
+      'prom.downloaded': '已下载 prometheus.yaml',
       'prom.downloadFailed': '下载失败，请改用「复制」按钮获取内容',
-      'prom.copyYaml': '已复制 scrape_configs',
+      'prom.copyYaml': '已复制 prometheus.yaml',
 
       'err.pathRequired': '请填写容器内的文件路径。',
       'err.pathRoot': '文件路径不能只有根目录 /。',
@@ -218,7 +225,7 @@
       themeDark: 'Dark',
       themeLight: 'Light',
 
-      'gate.checking': 'Checking site access policy…',
+      'gate.checking': 'Loading Ops Toolkit…',
       'gate.failedTitle': 'Unable to check site access policy',
       'gate.failedMsg': 'The site access policy could not be loaded. Check your connection and try again.',
       'gate.retry': 'Retry',
@@ -312,7 +319,7 @@
       'password.historyCleared': 'Generation history cleared',
 
       'prom.title': 'Prometheus Scrape Config Generator',
-      'prom.desc': 'Enter targets by monitoring group and generate the scrape_configs snippet in real time.',
+      'prom.desc': 'Enter targets by monitoring group to generate prometheus.yaml as you type.',
       'prom.groupServer': 'Server Resource Monitoring',
       'prom.groupServerDesc': 'Host and VM resource metrics',
       'prom.groupKafka': 'Kafka Monitoring',
@@ -324,20 +331,26 @@
       'prom.listServer': 'Server list',
       'prom.listKafka': 'Kafka list',
       'prom.listCadvisor': 'cAdvisor list',
-      'prom.listKubernetes': 'Kubernetes list',
+      'prom.kubernetesMaster': 'Master IP or hostname',
+      'prom.kubernetesApiPort': 'API port',
+      'prom.kubernetesMetricsPort': 'Metrics port',
+      'prom.kubernetesToken': 'Token file path',
+      'prom.kubernetesTls': 'The generated Kubernetes API configuration skips TLS certificate verification for self-signed certificates.',
+      'prom.fieldError': '{field} — {reason}',
+      'prom.lineCount': '{n} lines',
+      'prom.showCommand': 'Write command',
+      'err.promKubernetesHost': 'Enter an IP address or hostname. Enter the port separately.',
+      'err.promTokenPath': 'Enter an absolute file path that Prometheus can read.',
       'prom.placeholder': 'ip[:port];name;hidden',
       'prom.sampleServer': '172.17.31.241;nginx-01\n172.17.31.242;nginx-02;True',
       'prom.sampleKafka': '172.17.30.241;True\n172.17.30.242:9102',
       'prom.sampleCadvisor': '172.17.30.241;True\n172.17.30.242:9101',
-      'prom.sampleKubernetes': '10.0.0.8:9100;node-1\n10.0.0.9:9100',
       'prom.formatServer': 'Format: ip[:port];name;hidden. The port defaults to 59100; a third field of True skips that line.',
       'prom.formatKafka': 'Format: ip[:port];name;hidden. The port defaults to 59102; a third field of True skips that line.',
       'prom.formatCadvisor': 'Format: ip[:port];name;hidden. The port defaults to 59101; a third field of True skips that line.',
-      'prom.formatKubernetes': 'Format: ip:port;name;hidden. This group has no default port, so the port is required; a third field of True skips that line.',
       'prom.exampleServer': 'Examples: 172.17.31.241;nginx-01 · 172.17.31.242;nginx-02;True',
       'prom.exampleKafka': 'Examples: 172.17.30.241 · 172.17.30.242:9102;broker-2',
       'prom.exampleCadvisor': 'Examples: 172.17.30.241 · 172.17.30.242:9101;cadvisor-2',
-      'prom.exampleKubernetes': 'Examples: 10.0.0.8:9100;node-1 · 10.0.0.9:9100',
       'prom.enabled': 'Enabled',
       'prom.disabled': 'Disabled',
       'prom.enableGroup': 'Enable {group}',
@@ -348,13 +361,14 @@
       'prom.skipped': '{n} hidden target(s) skipped.',
       'prom.duplicates': '{n} duplicate target(s) deduplicated; first occurrence kept.',
       'prom.emptyTitle': 'No valid targets yet',
-      'prom.emptyDesc': 'Enable at least one group and add valid targets to generate the scrape_configs snippet in real time.',
+      'prom.emptyDesc': 'Enable at least one group and add valid targets to generate the configuration.',
       'prom.emptyExample': 'Example: 172.17.31.241;nginx-01',
       'prom.fixErrors': 'Fix the errors in the group lists first: {n} issue(s).',
-      'prom.panelFoot': 'Fixed values: metrics_path /metrics · scheme http · scrape_interval 15s',
-      'prom.downloaded': 'prometheus.yml downloaded',
+      'prom.panelFoot': 'Already have a configuration? Back it up before adding the scrape jobs you need.',
+      'prom.commandFoot': 'Back up your configuration first. This command replaces the existing file.',
+      'prom.downloaded': 'prometheus.yaml downloaded',
       'prom.downloadFailed': 'Download failed — use the Copy button instead.',
-      'prom.copyYaml': 'scrape_configs copied',
+      'prom.copyYaml': 'prometheus.yaml copied',
 
       'err.pathRequired': 'Enter the container file path.',
       'err.pathRoot': 'The path cannot be just the root /.',
@@ -402,7 +416,7 @@
       themeDark: 'ダーク',
       themeLight: 'ライト',
 
-      'gate.checking': 'サイトのアクセス設定を確認しています…',
+      'gate.checking': '運用ツールを読み込んでいます…',
       'gate.failedTitle': 'サイトのアクセス設定を確認できません',
       'gate.failedMsg': '接続を確認して、もう一度お試しください。',
       'gate.retry': '再試行',
@@ -495,7 +509,7 @@
       'password.historyCleared': '生成履歴をクリアしました',
 
       'prom.title': 'Prometheus スクレイプ設定の生成',
-      'prom.desc': '監視グループごとに対象を入力すると、scrape_configs がリアルタイムで生成されます。',
+      'prom.desc': '監視グループごとに対象を入力すると、prometheus.yaml がリアルタイムで生成されます。',
       'prom.groupServer': 'サーバーリソース監視',
       'prom.groupServerDesc': 'ホストや仮想マシンのリソースメトリクス',
       'prom.groupKafka': 'Kafka 監視',
@@ -507,20 +521,26 @@
       'prom.listServer': 'サーバー一覧',
       'prom.listKafka': 'Kafka 一覧',
       'prom.listCadvisor': 'cAdvisor 一覧',
-      'prom.listKubernetes': 'Kubernetes 一覧',
+      'prom.kubernetesMaster': 'Master の IP アドレスまたはホスト名',
+      'prom.kubernetesApiPort': 'API ポート',
+      'prom.kubernetesMetricsPort': 'メトリクスポート',
+      'prom.kubernetesToken': 'トークンファイルのパス',
+      'prom.kubernetesTls': '自己署名証明書に対応するため、生成した Kubernetes API 設定では TLS 証明書の検証を省略します。',
+      'prom.fieldError': '{field}：{reason}',
+      'prom.lineCount': '{n} 行',
+      'prom.showCommand': '書き込みコマンド',
+      'err.promKubernetesHost': 'IP アドレスまたはホスト名を入力してください。ポートは別欄に入力してください。',
+      'err.promTokenPath': 'Prometheus が読み取れる絶対ファイルパスを入力してください。',
       'prom.placeholder': 'ip[:port];name;hidden',
       'prom.sampleServer': '172.17.31.241;nginx-01\n172.17.31.242;nginx-02;True',
       'prom.sampleKafka': '172.17.30.241;True\n172.17.30.242:9102',
       'prom.sampleCadvisor': '172.17.30.241;True\n172.17.30.242:9101',
-      'prom.sampleKubernetes': '10.0.0.8:9100;node-1\n10.0.0.9:9100',
       'prom.formatServer': '形式：ip[:port];name;hidden。既定ポートは 59100 です。第 3 項目が True の行は除外します。',
       'prom.formatKafka': '形式：ip[:port];name;hidden。既定ポートは 59102 です。第 3 項目が True の行は除外します。',
       'prom.formatCadvisor': '形式：ip[:port];name;hidden。既定ポートは 59101 です。第 3 項目が True の行は除外します。',
-      'prom.formatKubernetes': '形式：ip:port;name;hidden。ポートは必須です。第 3 項目が True の行は除外します。',
       'prom.exampleServer': '例：172.17.31.241;nginx-01 ・ 172.17.31.242;nginx-02;True',
       'prom.exampleKafka': '例：172.17.30.241 ・ 172.17.30.242:9102;broker-2',
       'prom.exampleCadvisor': '例：172.17.30.241 ・ 172.17.30.242:9101;cadvisor-2',
-      'prom.exampleKubernetes': '例：10.0.0.8:9100;node-1 ・ 10.0.0.9:9100',
       'prom.enabled': '有効',
       'prom.disabled': '無効',
       'prom.enableGroup': '{group}を有効にする',
@@ -534,10 +554,11 @@
       'prom.emptyDesc': 'グループを 1 つ以上有効にし、監視対象を入力すると設定が生成されます。',
       'prom.emptyExample': '例：172.17.31.241;nginx-01',
       'prom.fixErrors': '一覧の入力エラー {n} 件を修正してください。',
-      'prom.panelFoot': '固定値：metrics_path /metrics ・ scheme http ・ scrape_interval 15s',
-      'prom.downloaded': 'prometheus.yml をダウンロードしました',
+      'prom.panelFoot': '既存の設定をバックアップしてから、必要な収集ジョブを追加してください。',
+      'prom.commandFoot': 'このコマンドは既存の設定ファイルを上書きします。先にバックアップしてください。',
+      'prom.downloaded': 'prometheus.yaml をダウンロードしました',
       'prom.downloadFailed': 'ダウンロードできませんでした。「コピー」で取得してください。',
-      'prom.copyYaml': 'scrape_configs をコピーしました',
+      'prom.copyYaml': 'prometheus.yaml をコピーしました',
 
       'err.pathRequired': 'コンテナー内のファイルパスを入力してください。',
       'err.pathRoot': 'ルートディレクトリ / だけは指定できません。',
@@ -585,7 +606,12 @@
     var url = new URL(href);
     if (url.hash.startsWith('#/')) return url.hash.slice(1).split('?')[0];
     var path = basePath && url.pathname.startsWith(basePath + '/') ? url.pathname.slice(basePath.length) : url.pathname;
-    return path === '/index.html' ? '/' : path;
+    if (path !== '/' && path !== '/index.html') return path;
+    var tool = url.searchParams.get('tool');
+    if (tool) return '/tools/' + encodeURIComponent(tool);
+    var page = url.searchParams.get('page');
+    if (page === 'login' || page === 'password' || page === 'admin' || page === 'setup') return '/' + page;
+    return '/';
   }
 
   function routeParams(hash) {
@@ -606,12 +632,24 @@
     routeParams(url.hash).forEach(function (value, key) {
       if (!url.searchParams.has(key)) url.searchParams.set(key, value);
     });
-    if (selected && url.searchParams.get('lang') !== selected) url.searchParams.set('lang', selected);
+    url.searchParams.delete('tool');
+    url.searchParams.delete('page');
     if (routeBase !== null && routeBase !== undefined) {
       url.pathname = routeBase + path;
-      if (url.hash.startsWith('#/')) url.hash = '';
-    } else if (route !== undefined || url.hash.startsWith('#/')) {
-      url.hash = path === '/' ? '' : '#' + path;
+    } else {
+      url.pathname = '/';
+      if (path.startsWith('/tools/')) {
+        var tool = path.slice('/tools/'.length);
+        try { tool = decodeURIComponent(tool); } catch (_) {}
+        url.searchParams.set('tool', tool);
+      } else if (path !== '/') {
+        url.searchParams.set('page', path.slice(1));
+      }
+    }
+    if (url.hash.startsWith('#/')) url.hash = '';
+    if (selected) {
+      url.searchParams.delete('lang');
+      url.searchParams.set('lang', selected);
     }
     return url;
   }

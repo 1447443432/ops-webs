@@ -39,11 +39,16 @@
       backToTools: '返回工具',
       siteAccountBadge: '站点账号',
       initTitle: '初始化管理员账号',
-      initHint: '创建管理员账号，完成后即可登录并使用工具集。',
+      initHint: '创建管理员账号，完成后会自动登录并进入工具首页。',
       initBtn: '创建管理员',
-      initializing: '创建中…',
-      initSuccess: '站点初始化完成',
-      initSignIn: '管理员账号已创建，请登录',
+      initializing: '正在初始化…',
+      initProgressHint: '正在创建管理员账号，请稍候。',
+      initLoginHint: '管理员账号已创建，正在登录…',
+      initSuccess: '初始化成功',
+      initRedirectCountdown: '{seconds} 秒后进入工具首页',
+      initSignIn: '管理员账号已创建，自动登录未完成。请使用刚设置的密码登录。',
+      showSetupPassword: '显示{field}',
+      hideSetupPassword: '隐藏{field}',
       sessionExpired: '登录状态已失效，请重新登录',
       loggedOut: '已退出登录',
       forbiddenNotice: '需要管理员权限',
@@ -236,11 +241,16 @@
       backToTools: 'Back to tools',
       siteAccountBadge: 'Site account',
       initTitle: 'Create the first administrator',
-      initHint: 'Create an administrator account to sign in and use the toolkit.',
+      initHint: 'Create an administrator account to sign in automatically and open the toolkit.',
       initBtn: 'Create administrator',
-      initializing: 'Creating…',
-      initSuccess: 'Site setup is complete.',
-      initSignIn: 'Administrator created. Please sign in.',
+      initializing: 'Setting up the site…',
+      initProgressHint: 'Creating the administrator account. Please wait.',
+      initLoginHint: 'Administrator account created. Signing in…',
+      initSuccess: 'Setup complete',
+      initRedirectCountdown: 'Opening the toolkit in {seconds} s',
+      initSignIn: 'Administrator account created. Sign in with the password you just set.',
+      showSetupPassword: 'Show {field}',
+      hideSetupPassword: 'Hide {field}',
       sessionExpired: 'Your session expired. Please sign in again.',
       loggedOut: 'Signed out',
       forbiddenNotice: 'Administrator permission required',
@@ -433,11 +443,16 @@
       backToTools: 'ツールに戻る',
       siteAccountBadge: 'サイトアカウント',
       initTitle: '初回管理者の作成',
-      initHint: '管理者アカウントを作成すると、ログインしてツールを利用できます。',
+      initHint: '管理者アカウントを作成すると、自動的にログインしてツールのトップページを開きます。',
       initBtn: '管理者を作成',
-      initializing: '作成中…',
-      initSuccess: 'サイトの初期設定が完了しました。',
-      initSignIn: '管理者を作成しました。ログインしてください。',
+      initializing: '初期設定中…',
+      initProgressHint: '管理者アカウントを作成しています。しばらくお待ちください。',
+      initLoginHint: '管理者アカウントを作成しました。ログイン中です…',
+      initSuccess: '初期設定が完了しました',
+      initRedirectCountdown: 'あと {seconds} 秒でツールを開きます',
+      initSignIn: '管理者アカウントを作成しました。設定したパスワードでログインしてください。',
+      showSetupPassword: '{field}を表示',
+      hideSetupPassword: '{field}を隠す',
       sessionExpired: 'セッションの有効期限が切れました。再度ログインしてください。',
       loggedOut: 'ログアウトしました',
       forbiddenNotice: '管理者権限が必要です',
@@ -1437,6 +1452,17 @@
     if (back) back.addEventListener('click', function () { redirect('/tools/encode'); });
   }
 
+  function setupPasswordField(id, labelKey) {
+    var label = T(labelKey);
+    return '<div class="field"><label class="field-label" for="' + id + '">' + escapeHtml(label) + '</label>' +
+      '<div class="password-reveal-field"><input type="password" id="' + id + '" autocomplete="new-password" required>' +
+      '<button type="button" class="password-reveal" aria-controls="' + id + '" aria-pressed="false" data-label="' + escapeHtml(label) +
+      '" aria-label="' + escapeHtml(T('showSetupPassword', { field: label })) + '">' +
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>' +
+      '<path class="password-reveal-slash" d="m4 4 16 16"/></svg></button></div></div>';
+  }
+
   function renderSetup(host) {
     host.innerHTML =
       '<div class="tool-card auth-card setup-card">' +
@@ -1444,22 +1470,46 @@
       '<p class="panel-desc">' + escapeHtml(T('initHint')) + '</p>' +
       '<form id="siteInitForm">' +
       '<div class="field"><label class="field-label" for="initAccount">' + escapeHtml(T('accountLabel')) + '</label><input type="text" id="initAccount" autocomplete="username" maxlength="64" required></div>' +
-      '<div class="field"><label class="field-label" for="initPassword">' + escapeHtml(T('passwordLabel')) + '</label><input type="password" id="initPassword" autocomplete="new-password" required></div>' +
-      '<div class="field"><label class="field-label" for="initConfirm">' + escapeHtml(T('confirmPassword')) + '</label><input type="password" id="initConfirm" autocomplete="new-password" required></div>' +
+      setupPasswordField('initPassword', 'passwordLabel') +
+      setupPasswordField('initConfirm', 'confirmPassword') +
       '<p class="field-msg" id="siteInitError" role="alert"></p>' +
       '<button type="submit" class="btn btn-primary btn-block">' + escapeHtml(T('initBtn')) + '</button>' +
-      '</form></div>';
+      '</form><div class="setup-progress" id="setupProgress" hidden>' +
+      '<progress aria-labelledby="setupTitle"></progress>' +
+      '<p id="setupStatus" role="status"></p>' +
+      '<p id="setupCountdown" aria-hidden="true" hidden></p></div></div>';
 
     var form = host.querySelector('form');
     var submit = form.querySelector('[type="submit"]');
     var error = host.querySelector('#siteInitError');
+    var title = host.querySelector('#setupTitle');
+    var hint = host.querySelector('.panel-desc');
+    var progress = host.querySelector('#setupProgress');
+    var status = host.querySelector('#setupStatus');
+    var countdown = host.querySelector('#setupCountdown');
+    form.querySelectorAll('.password-reveal').forEach(function (button) {
+      var input = button.previousElementSibling;
+      function syncTitle() {
+        button.title = T(input.type === 'text' ? 'hideSetupPassword' : 'showSetupPassword', { field: button.dataset.label });
+      }
+      syncTitle();
+      button.addEventListener('click', function () {
+        var reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        button.setAttribute('aria-pressed', String(reveal));
+        syncTitle();
+      });
+    });
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
-      var account = host.querySelector('#initAccount');
-      var password = host.querySelector('#initPassword').value;
+      if (submit.disabled) return;
+      var accountInput = host.querySelector('#initAccount');
+      var account = accountInput.value.trim();
+      var passwordInput = host.querySelector('#initPassword');
+      var password = passwordInput.value;
       var confirm = host.querySelector('#initConfirm');
-      if (!account.value.trim()) {
-        account.focus();
+      if (!account) {
+        accountInput.focus();
         return;
       }
       if (password !== confirm.value) {
@@ -1469,23 +1519,58 @@
       }
       error.textContent = '';
       submit.disabled = true;
-      submit.textContent = T('initializing');
+      title.textContent = T('initializing');
+      form.hidden = true;
+      hint.hidden = true;
+      progress.hidden = false;
+      status.textContent = T('initProgressHint');
+      var created = false;
       try {
-        await api.post('/api/auth/admin/init', { account: account.value.trim(), password: password, confirmPassword: confirm.value });
+        await api.post('/api/auth/admin/init', { account: account, password: password, confirmPassword: confirm.value });
+        created = true;
+        passwordInput.value = '';
+        confirm.value = '';
         await loadSession();
-        if (state.session.loggedIn) await loadModules();
+        if (!state.session.loggedIn) {
+          status.textContent = T('initLoginHint');
+          await api.post('/api/auth/login', { account: account, password: password });
+          await loadSession();
+          if (!state.session.loggedIn) throw state.sessionError || new Error(T('initSignIn'));
+        }
+        await loadModules();
+        progress.querySelector('progress').hidden = true;
+        title.textContent = T('initSuccess');
+        status.textContent = T('initSuccess');
+        status.classList.add('visually-hidden');
+        countdown.hidden = false;
+        for (var seconds = 3; seconds > 0; seconds--) {
+          countdown.textContent = T('initRedirectCountdown', { seconds: seconds });
+          await new Promise(function (resolve) { setTimeout(resolve, 1000); });
+        }
         renderAccount();
         renderNav();
-        setRoute(state.session.loggedIn ? '/tools' : '/login', true);
+        setRoute('/tools', true);
         applyRoute();
-        toast(T(state.session.loggedIn ? 'initSuccess' : 'initSignIn'));
-        var loginAccount = document.getElementById('siteAccount');
-        if (loginAccount) loginAccount.focus();
       } catch (err) {
-        error.textContent = (err && err.message) || T('unknownError');
+        if (created || err?.code === 'already_initialized') {
+          if (state.session.initAvailable) state.session.initAvailable = false;
+          setRoute('/login', true);
+          applyRoute();
+          var loginAccount = document.getElementById('siteAccount');
+          if (loginAccount) loginAccount.value = account;
+          document.getElementById('sitePassword')?.focus();
+          toast(created ? T('initSignIn') : err.message, 'error');
+        } else {
+          progress.hidden = true;
+          title.textContent = T('initTitle');
+          hint.hidden = false;
+          form.hidden = false;
+          error.textContent = (err && err.message) || T('unknownError');
+          accountInput.focus();
+        }
       } finally {
+        password = '';
         submit.disabled = false;
-        submit.textContent = T('initBtn');
       }
     });
   }

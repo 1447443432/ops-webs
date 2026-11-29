@@ -149,6 +149,23 @@ code { font-family: var(--mono); }
   box-shadow: var(--shadow-strong);
 }
 
+.access-gate.is-loading .access-gate-card {
+  visibility: hidden;
+  animation: show-access-gate 0s 2s forwards;
+}
+
+.access-gate.is-loading::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--border-strong);
+  content: "";
+}
+
+@keyframes show-access-gate {
+  to { visibility: visible; }
+}
+
 .access-gate-title { font-size: 16px; }
 .access-gate-msg { margin-top: 10px; font-size: 13px; color: var(--danger); line-height: 1.6; }
 .access-gate .btn { margin-top: 20px; }
@@ -982,6 +999,15 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
 
 .group-body textarea { min-height: 96px; }
 
+.prom-kubernetes-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.prom-field-wide { grid-column: 1 / -1; }
+.prom-kubernetes-fields input { width: 100%; }
+
 .group-body textarea:disabled {
   background: var(--panel-2);
   cursor: not-allowed;
@@ -1023,8 +1049,19 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
   min-height: 320px;
 }
 
+@media (min-width: 1081px) and (min-height: 540px) {
+  .yaml-panel:not(.is-fullscreen) {
+    position: sticky;
+    top: 184px;
+    max-height: calc(100dvh - 204px);
+    min-height: 0;
+  }
+}
+
 .yaml-head {
   display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1059,6 +1096,7 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
   color: #dbe6ef;
 }
 .yaml-actions .btn:hover:not(:disabled) { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.yaml-actions .btn[aria-pressed="true"] { color: var(--yaml-key); border-color: currentColor; }
 
 .yaml-pre {
   margin: 0;
@@ -1070,6 +1108,20 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
   overflow: auto;
   max-height: 62vh;
   tab-size: 2;
+  min-height: 0;
+  counter-reset: yaml-line;
+}
+
+.yaml-line::before {
+  counter-increment: yaml-line;
+  content: counter(yaml-line);
+  display: inline-block;
+  min-width: 3ch;
+  margin-right: 2ch;
+  color: var(--code-text);
+  opacity: 0.55;
+  text-align: right;
+  user-select: none;
 }
 
 .yaml-pre:empty { display: none; }
@@ -1112,6 +1164,11 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
 }
 
 .yaml-foot {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   padding: 9px 14px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 11.5px;
@@ -1119,6 +1176,8 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
   font-family: var(--mono);
   word-break: break-word;
 }
+
+#yamlLineCount { white-space: nowrap; }
 
 .yaml-panel.is-fullscreen {
   position: fixed;
@@ -1130,10 +1189,8 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
   box-shadow: var(--shadow-strong);
 }
 
-.yaml-panel.is-fullscreen .yaml-head { flex: 0 0 auto; }
 .yaml-panel.is-fullscreen .yaml-pre { flex: 1 1 auto; max-height: none; }
 .yaml-panel.is-fullscreen .yaml-empty { flex: 1 1 auto; }
-.yaml-panel.is-fullscreen .yaml-foot { flex: 0 0 auto; }
 
 body.has-fullscreen { overflow: hidden; }
 
@@ -1191,23 +1248,26 @@ body.has-fullscreen { overflow: hidden; }
 
 .tool-card.editor-card {
   --editor-padding: clamp(16px, 2vw, 28px);
-  --editor-focus-color: color-mix(in srgb, var(--accent) 35%, var(--text-faint));
   padding: 0;
 }
 
-.editor-card [aria-invalid="true"] {
+:is(.editor-card, .prom-groups) {
+  --editor-focus-color: color-mix(in srgb, var(--accent) 35%, var(--text-faint));
+}
+
+:is(.editor-card, .prom-groups) [aria-invalid="true"] {
   --editor-focus-color: color-mix(in srgb, var(--danger) 72%, var(--text-faint));
   border-color: var(--editor-focus-color);
   box-shadow: none;
 }
 
-.editor-card :is(input[type="text"], textarea):focus {
+:is(.editor-card, .prom-groups) :is(input[type="text"], input[type="number"], textarea):focus {
   border-color: var(--editor-focus-color);
   box-shadow: inset 0 0 0 1px var(--editor-focus-color);
 }
 
 @media (forced-colors: active) {
-  .editor-card :is(input[type="text"], textarea):focus-visible {
+  :is(.editor-card, .prom-groups) :is(input[type="text"], input[type="number"], textarea):focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 1px;
   }
@@ -1658,6 +1718,32 @@ input[type="number"]:disabled {
 
 .setup-card .panel-desc { margin: 8px 0 20px; }
 
+.password-reveal-field { position: relative; }
+.password-reveal-field :is(input[type="password"], input[type="text"]) { padding-inline-end: 46px; }
+.password-reveal-field input::-ms-reveal { display: none; }
+.password-reveal {
+  position: absolute;
+  inset-inline-end: 5px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.password-reveal:hover { background: var(--accent-soft); color: var(--accent-strong); }
+.password-reveal svg { width: 17px; height: 17px; }
+.password-reveal[aria-pressed="false"] .password-reveal-slash { display: none; }
+
+.setup-progress { margin-top: 16px; color: var(--text-dim); }
+.setup-progress progress { width: 100%; height: 8px; margin-bottom: 10px; accent-color: var(--accent); }
+.setup-progress .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 .auth-inline-error { margin-bottom: 12px; }
 
 /* ---------- 模块未初始化提示 ---------- */
@@ -1932,6 +2018,8 @@ body:has(#panel-external:not([hidden]) .external-frame) .topbar { flex: none; }
 .module-dialog[open] { display: flex; }
 .module-dialog::backdrop { background: var(--modal-backdrop); }
 .module-visibility-dialog { width: min(420px, calc(100% - 28px)); }
+.account-create-dialog { width: min(460px, calc(100% - 28px)); }
+.account-create-dialog .module-form-footer { justify-content: flex-end; }
 .module-visibility-dialog .module-dialog-body { color: var(--text-dim); overflow-wrap: anywhere; }
 .module-visibility-dialog .module-dialog-body strong { color: var(--text); }
 .module-dialog-form { display: flex; flex-direction: column; min-width: 0; min-height: 0; width: 100%; }

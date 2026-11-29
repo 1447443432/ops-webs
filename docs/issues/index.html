@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>运维工具集问题记录</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.65 system-ui, sans-serif; }
+    body { max-width: 1120px; margin: auto; padding: 24px; }
+    a { color: LinkText; }
+    .layout { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; }
+    nav { position: sticky; top: 1rem; align-self: start; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+    nav ul { padding-inline-start: 1.25rem; }
+    main { min-width: 0; }
+    article { padding-block: 0.75rem; border-block-start: 1px solid GrayText; }
+    h2, h3 { line-height: 1.35; }
+    dt { font-weight: 650; margin-block-start: 0.75rem; }
+    dd { margin-inline-start: 0; }
+    :target { scroll-margin-top: 1rem; }
+    @media (max-width: 720px) { .layout { display: block; } nav { position: static; max-height: none; } }
+  </style>
+</head>
+<body>
+  <header><h1>运维工具集问题记录</h1></header>
+  <div class="layout">
+    <nav aria-label="问题目录">
+      <h2>目录</h2>
+      <a href="#date-2026-11-27">2026-11-27</a>
+      <ul>
+        <li><a href="#prometheus-input-focus">Prometheus 输入框焦点过亮</a></li>
+        <li><a href="#base64-feedback">Base64 校验提示被遮挡，清空后焦点跳转</a></li>
+        <li><a href="#base64-focus">Base64 输入框焦点双圈过亮</a></li>
+        <li><a href="#module-form">模块新增、编辑挤动列表，必填规则不明显</a></li>
+        <li><a href="#module-sort">模块排序号留空时的行为不明确</a></li>
+        <li><a href="#module-icons">模块图标、ICO 上传与工作表附件</a></li>
+        <li><a href="#embedded-layout">内嵌工具没有铺满可用区域</a></li>
+        <li><a href="#embedded-refresh">内嵌子页刷新后回到模块入口</a></li>
+        <li><a href="#sidebar-navigation">侧栏收起后缺少提示，工具较多时难以定位</a></li>
+        <li><a href="#hidden-tool-access">隐藏工具的目录显示和访问权限不一致</a></li>
+        <li><a href="#visibility-lock">模块锁定含义和解除方式不清楚</a></li>
+        <li><a href="#disabled-account">停用账号登录仍提示账号或密码错误</a></li>
+        <li><a href="#initial-admin">首任管理员保护与恢复初始化</a></li>
+        <li><a href="#default-policy-message">默认密码策略被显示成异常告警</a></li>
+        <li><a href="#dark-theme">深色主题下标题和编辑区强调过强</a></li>
+        <li><a href="#language-urls">语言分享链接和站点子路径</a></li>
+        <li><a href="#refresh-loading">刷新时加载卡片闪现</a></li>
+        <li><a href="#prometheus-config-output">Prometheus 配置重复，Kubernetes 任务生成不完整</a></li>
+        <li><a href="#prometheus-preview">Prometheus 预览滚出工作区，提示偏技术化</a></li>
+        <li><a href="#account-create-modal">新建账号表单把列表向下推</a></li>
+        <li><a href="#issue-log-link">Skill 中的问题记录路径无法点击</a></li>
+      </ul>
+      <a href="../IMPLEMENTATION_LOG.md#历史问题与处理">早期历史故障与处理</a>
+    </nav>
+    <main>
+      <section aria-labelledby="date-2026-11-27">
+        <h2 id="date-2026-11-27">2026-11-27</h2>
+        <article aria-labelledby="prometheus-input-focus">
+          <h3 id="prometheus-input-focus">Prometheus 输入框焦点过亮</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。记录及最后更新于 <time datetime="2026-11-27T16:27:33+08:00">2026-11-27 16:27</time>。</dd>
+            <dt>环境与触发</dt>
+            <dd>浅色主题的 Prometheus 采集配置生成器。启用 Kafka 监控后，点击清单输入框，或用键盘移入。</dd>
+            <dt>现象与影响</dt>
+            <dd>聚焦时蓝色边框和外圈同时出现，视觉强调过强。同组的清单和 Kubernetes 参数输入也使用通用焦点样式。用户通过截图报告，没有报错、错误码或相关接口。</dd>
+            <dt>排查与根因</dt>
+            <dd>通用 <code>:focus</code> 将边框改为强调色，<code>:focus-visible</code> 再叠加强对比外圈。此前 Base64 编辑器已有较柔和的焦点样式，但选择器只覆盖该编辑器。</dd>
+            <dt>修复</dt>
+            <dd>在 <a href="../../frontend/styles.css">frontend/styles.css</a> 复用 Base64 的焦点色和内描边，覆盖 Prometheus 的文本框、数值框和多行输入。错误状态仍用红色边框，强制颜色模式仍使用系统焦点轮廓。</dd>
+            <dt>验证与后续</dt>
+            <dd>在本地浏览器检查浅色、深色主题下的 Kafka 清单和 Kubernetes 输入，确认键盘焦点使用内描边。将 API 端口设为无效值并恢复，验证了红色边框和错误提示。<code>npm test</code> 通过。强制颜色模式与 Compute 现场仍待验证。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="base64-feedback">
+          <h3 id="base64-feedback">Base64 校验提示被遮挡，清空后焦点跳转</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>输入无效编码或无效文件路径，再点击「清空全部」。解码错误贴到了输入框描边，编码路径错误显示在结果区，清空会重新聚焦输入框，底部反馈也容易错过。</dd>
+            <dt>排查与根因</dt>
+            <dd>校验提示和操作反馈使用了不同的显示位置。路径错误原先由结果区承载。</dd>
+            <dt>处理</dt>
+            <dd>校验信息移到对应输入框附近，解码错误使用独立提示区。清空反馈上移，清空操作取消主动聚焦。 <a href="../../frontend/app.js">frontend/app.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>当前源码已核对。除已另行验证的焦点样式外，尚未为本条重跑全部浏览器操作。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="base64-focus">
+          <h3 id="base64-focus">Base64 输入框焦点双圈过亮</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>在编码配置正文或解码环境变量框内输入，特别是解码失败时，蓝色焦点圈与错误边框叠加。</dd>
+            <dt>排查与根因</dt>
+            <dd>通用 :focus 与 :focus-visible 同时改变描边，错误样式又加入了另一种强调色。</dd>
+            <dt>处理</dt>
+            <dd>Base64 编辑器使用较柔和的内描边，校验错误沿用独立的错误提示与边框。Prometheus 后来也复用了这一方案。 <a href="../../frontend/styles.css">frontend/styles.css</a></dd>
+            <dt>验证与后续</dt>
+            <dd>已核对共享样式与本地 Prometheus 的浅色、深色验证。Base64 的强制颜色模式和 Compute 现场待验证。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="module-form">
+          <h3 id="module-form">模块新增、编辑挤动列表，必填规则不明显</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>在站点管理新增或编辑模块。早期表单插入列表，改变行位置。输入为空时，部分提示要到保存才出现。</dd>
+            <dt>排查与根因</dt>
+            <dd>旧表单嵌在列表内。外部地址是否必填还取决于模块类型和打开方式。</dd>
+            <dt>处理</dt>
+            <dd>将新增和编辑移到独立弹窗，显式标注必填字段，离开字段时显示校验信息。 <a href="../../frontend/site-admin.js">frontend/site-admin.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>实施记录确认本地版本已修复。Compute 预览待验收。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="module-sort">
+          <h3 id="module-sort">模块排序号留空时的行为不明确</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>新增模块时看到空白排序号，无法判断保存后会排在哪里。</dd>
+            <dt>排查与根因</dt>
+            <dd>排序由服务端在保存时计算，早期表单没有解释留空规则。</dd>
+            <dt>处理</dt>
+            <dd>新增表单显示预计排序号。留空时服务端以现有最大排序号加一放到末尾，支持手动填写。 <a href="../../functions/site/app.js">functions/site/app.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>已核对当前实现。预计值以保存时服务端计算为准。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="module-icons">
+          <h3 id="module-icons">模块图标、ICO 上传与工作表附件</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>新增或编辑外部工具时需要选择图标或上传 ICO，并希望通过明道云工作表保存。</dd>
+            <dt>排查与根因</dt>
+            <dd>SQLite 可保存浏览器生成的 PNG 缩略图。已接入的 Compute 工作表连接只能引用已有附件，原有多行文本方案保存的是缩略图。</dd>
+            <dt>处理</dt>
+            <dd>本地支持内置图标选择和 ICO 等格式上传。工作表优先采用可选单附件，内置图标标识按需增加。 <a href="../../docs/HAP_WORKSHEET_SCHEMA.md">docs/HAP_WORKSHEET_SCHEMA.md</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地上传与 SQLite 持久化已有验证。附件方案的读取、ICO 展示以及站点上传、替换和清空待 Compute 接入验证。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="embedded-layout">
+          <h3 id="embedded-layout">内嵌工具没有铺满可用区域</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>打开内嵌模块，内容一开始受普通工具页卡片约束，页面与内框都可能滚动。</dd>
+            <dt>排查与根因</dt>
+            <dd>内嵌模块最初沿用了常规工具面板的宽高布局。</dd>
+            <dt>处理</dt>
+            <dd>让内嵌页面铺满工具栏以下区域，窄屏使用整幅宽度。 <a href="../../frontend/styles.css">frontend/styles.css</a></dd>
+            <dt>验证与后续</dt>
+            <dd>实施记录确认本地已改。各目标站自身的布局仍需现场核对。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="embedded-refresh">
+          <h3 id="embedded-refresh">内嵌子页刷新后回到模块入口</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>在跨站内嵌页面中进入子页，再从浏览器菜单重载框架。曾观察到搜索结果返回首页。</dd>
+            <dt>排查与根因</dt>
+            <dd>跨站时宿主无法读取当前框架的 URL。参考场景中浏览器重载回到入口，未确认目标站内部的具体跳转原因。</dd>
+            <dt>处理</dt>
+            <dd>同源框架使用当前文档的原生重载。跨站只提供「在新标签页打开入口」操作。 <a href="../../frontend/site-auth.js">frontend/site-auth.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>已核对本地分支逻辑。跨站子页刷新和强制刷新仍受浏览器及目标站限制。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="sidebar-navigation">
+          <h3 id="sidebar-navigation">侧栏收起后缺少提示，工具较多时难以定位</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>收起工具栏后只见图标，初版的收起按钮也缺少悬停说明。工具较多时需要查找和翻页。</dd>
+            <dt>排查与根因</dt>
+            <dd>早期侧栏缺少搜索、分页以及收起状态下的文字提示。</dd>
+            <dt>处理</dt>
+            <dd>加入搜索、每页八项分页以及展开和收起按钮提示。收起后支持图标提示，窄屏可展开工具导航。 <a href="../../frontend/site-auth.js">frontend/site-auth.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>实施记录确认已在本地引入。更多工具和窄屏布局在发布前按实际模块列表复核。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="hidden-tool-access">
+          <h3 id="hidden-tool-access">隐藏工具的目录显示和访问权限不一致</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>管理员隐藏一个工具后，需要自己仍能使用，同时访客和普通成员通过侧栏或直达链接均不可访问。</dd>
+            <dt>排查与根因</dt>
+            <dd>隐藏状态同时影响模块列表和路由可用性，接口和前端需要应用相同规则。</dd>
+            <dt>处理</dt>
+            <dd>管理员可见并可用，侧栏显示划线眼睛。对非管理员过滤隐藏工具，直达路由使用相同规则。 <a href="../../functions/site/app.js">functions/site/app.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地账号与模块测试覆盖权限，Compute 使用实际账号的验收待完成。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="visibility-lock">
+          <h3 id="visibility-lock">模块锁定含义和解除方式不清楚</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>在模块管理看到「锁定」列，无法理解它保护什么、如何设置或解除。</dd>
+            <dt>排查与根因</dt>
+            <dd>锁定规则与模块可见性是两套状态，原工作表字段和管理界面没有清晰说明。</dd>
+            <dt>处理</dt>
+            <dd>移除站点的锁定操作，用显示、隐藏前的二次确认替代。旧字段在授权清理和验证之前保留。 <a href="../../docs/HAP_WORKSHEET_SCHEMA.md">docs/HAP_WORKSHEET_SCHEMA.md</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地实现已改。线上字段退役和连接授权尚未执行。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="disabled-account">
+          <h3 id="disabled-account">停用账号登录仍提示账号或密码错误</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>管理员停用账号后，用正确密码尝试登录，界面只显示通用凭据错误。</dd>
+            <dt>排查与根因</dt>
+            <dd>登录流程没有在密码验证成功后向前端呈现账号停用状态。</dd>
+            <dt>处理</dt>
+            <dd>密码验证成功后显示停用提示。错误密码和未知账号仍用统一提示。 <a href="../../functions/auth/app.js">functions/auth/app.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>已有本地账号流程测试。线上验收需使用允许测试的账号。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="initial-admin">
+          <h3 id="initial-admin">首任管理员保护与恢复初始化</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>在账号管理尝试停用或撤销首任管理员权限。若在底层移除首任记录，要求重新初始化并保留其他账号和模块。</dd>
+            <dt>排查与根因</dt>
+            <dd>需要独立保存首任管理员的记录 ID，才能区分首任账号与其余管理员。</dd>
+            <dt>处理</dt>
+            <dd>SQLite 已独立保存首任管理员 ID，并在其记录丢失后恢复初始化流程。 <a href="../../docs/HAP_WORKSHEET_SCHEMA.md">docs/HAP_WORKSHEET_SCHEMA.md</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地集成测试覆盖保护和恢复。工作表后端的首任管理员标记与恢复流程待接入。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="default-policy-message">
+          <h3 id="default-policy-message">默认密码策略被显示成异常告警</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>进入系统配置，尚未设置自定义密码规则时看到黄色提示，文案暗示配置出了问题。</dd>
+            <dt>排查与根因</dt>
+            <dd>把正常的默认规则回退用告警样式呈现。</dd>
+            <dt>处理</dt>
+            <dd>界面将默认密码策略改为普通状态说明，恢复默认后使用相同文案。 <a href="../../frontend/site-admin.js">frontend/site-admin.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>实施记录确认本地版本已调整。线上页面待验收。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="dark-theme">
+          <h3 id="dark-theme">深色主题下标题和编辑区强调过强</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>切换深色模式，查看密码生成器标题、生成按钮和 Base64 输入与结果区。</dd>
+            <dt>排查与根因</dt>
+            <dd>早期深色样式在标题与按钮上用了较亮的强调背景，输入与结果的视觉层次也不一致。</dd>
+            <dt>处理</dt>
+            <dd>在深色主题下重新调整标题、按钮和编辑区层次。 <a href="../../frontend/styles.css">frontend/styles.css</a></dd>
+            <dt>验证与后续</dt>
+            <dd>实施记录确认本地样式已调整。不同浏览器的实际显示尚未逐一验证。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="language-urls">
+          <h3 id="language-urls">语言分享链接和站点子路径</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T18:56:19+08:00">2026-11-27 18:56</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>分享非中文工具链接，或切换工具、刷新页面。还需支持部署在子路径时正确加载资源与 API。</dd>
+            <dt>排查与根因</dt>
+            <dd>Compute 预览仍生成带井号的工具链接。直接请求 <code>/tools/encode?lang=en</code> 返回 HTTP 404，首页返回 HTTP 200。</dd>
+            <dt>处理</dt>
+            <dd>Compute 改用 <code>/?tool=encode&amp;lang=en</code>。切换工具时继续沿用当前语言，旧链接打开后自动转换。本地和 Docker 沿用普通路径与可配置子路径。 <a href="../../frontend/i18n.js">路由代码</a> · <a href="../../README.md">链接用法</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地检查覆盖三种语言、旧链接转换、切换工具和部署前缀。Compute 预览更新被平台拒绝，待正式发布操作解除占用后验收。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="refresh-loading">
+          <h3 id="refresh-loading">刷新时加载卡片闪现</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。记录及最后更新于 <time datetime="2026-11-27T18:56:19+08:00">2026-11-27 18:56</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>刷新 Compute 预览页面时，从第一帧就出现「正在校验访问策略…」。</dd>
+            <dt>排查与根因</dt>
+            <dd>首屏直接显示卡片，在读取访问策略、账号和工具目录期间共用同一提示。现场抽查时首页、策略和目录请求均返回 HTTP 200。</dd>
+            <dt>处理</dt>
+            <dd>加载开始时提供低调的进度提示，满 2 秒才显示「正在加载工具站…」卡片。校验失败时立即显示重试入口。 <a href="../../frontend/styles.css">首屏样式</a> · <a href="../../frontend/app.js">启动代码</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地浏览器验证卡片在快速加载、延迟和错误样式下的显示，<code>npm test</code> 通过。更新预览返回 <code>HTTP 409 compute_busy</code>，正式发布操作处于 <code>needs_attention</code>，预览改动待上线验收。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="prometheus-config-output">
+          <h3 id="prometheus-config-output">Prometheus 配置重复，Kubernetes 任务生成不完整</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>开启多组监控、填入 K8s 参数并生成文件。原版在每组重复采集配置，K8s 只有静态列表，下载使用旧扩展名。</dd>
+            <dt>排查与根因</dt>
+            <dd>原实现把 K8s 当成与普通采集器相同的静态任务渲染。共同采集间隔也写入了每个任务。</dd>
+            <dt>处理</dt>
+            <dd>全局声明采集间隔，普通任务使用默认协议和路径。K8s 按四项参数生成 Metrics 和节点 cAdvisor 两段。预览、写入命令和下载统一使用 prometheus.yaml。 <a href="../../frontend/tools-core.js">frontend/tools-core.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地已解析生成结果并核对两段任务和重标记，尚未连接实际 Kubernetes 集群。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="prometheus-preview">
+          <h3 id="prometheus-preview">Prometheus 预览滚出工作区，提示偏技术化</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>填写页面下方的分组时，右侧预览曾随整页滚出。用户还指出底部提示更像开发说明。</dd>
+            <dt>排查与根因</dt>
+            <dd>预览缺少随页面滚动的定位，提示使用了 YAML 字段名。</dd>
+            <dt>处理</dt>
+            <dd>桌面预览随页面滚动，支持全屏、代码行号和总行数。底部改成备份与合并操作提示。 <a href="../../frontend/app.js">frontend/app.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地浏览器验证了定位、全屏、行数、命令预览及下载内容。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="account-create-modal">
+          <h3 id="account-create-modal">新建账号表单把列表向下推</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>在账号管理点击「新建账号」，早期表单插在列表上方，列表整体下移。</dd>
+            <dt>排查与根因</dt>
+            <dd>账号创建界面使用列表内的展开表单。</dd>
+            <dt>处理</dt>
+            <dd>改为独立弹窗，失败时在弹窗内提示，保存成功后关闭并刷新。 <a href="../../frontend/site-admin.js">frontend/site-admin.js</a></dd>
+            <dt>验证与后续</dt>
+            <dd>本地浏览器验证列表位置、取消与焦点恢复、弱密码提示、创建和列表刷新。</dd>
+          </dl>
+        </article>
+        <article aria-labelledby="issue-log-link">
+          <h3 id="issue-log-link">Skill 中的问题记录路径无法点击</h3>
+          <dl>
+            <dt>时间（UTC+08:00）</dt>
+            <dd>发现于 2026-11-27，具体时间未知。补录于 <time datetime="2026-11-27T16:42:03+08:00">2026-11-27 16:42</time>。最后更新于 <time datetime="2026-11-27T16:45:28+08:00">2026-11-27 16:45</time>。</dd>
+            <dt>触发与影响</dt>
+            <dd>在 Orca 的 Markdown 视图打开 issue-log 的 SKILL.md，点击记录页路径。</dd>
+            <dt>排查与根因</dt>
+            <dd>路径写成了行内代码，Markdown 将它渲染为文本。</dd>
+            <dt>处理</dt>
+            <dd>改为基于 SKILL.md 所在目录的相对 Markdown 链接。 <a href="../../.agents/skills/issue-log/SKILL.md">.agents/skills/issue-log/SKILL.md</a></dd>
+            <dt>验证与后续</dt>
+            <dd>已核对相对路径解析到问题记录页。Orca 编辑器内的实际点击未复测。</dd>
+          </dl>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

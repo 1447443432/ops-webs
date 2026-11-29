@@ -278,20 +278,20 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * Prometheus 分组解析与 scrape_configs 生成
+   * Prometheus 分组解析与配置生成
    * ------------------------------------------------------------------ */
 
   var PROM_GROUPS = [
     { id: 'server', jobName: 'server', defaultPort: 59100 },
     { id: 'kafka', jobName: 'kafka', defaultPort: 59102 },
-    { id: 'cadvisor', jobName: 'cadvisor', defaultPort: 59101 },
-    { id: 'kubernetes', jobName: 'kubernetes-metrics', defaultPort: null }
+    { id: 'cadvisor', jobName: 'cadvisor', defaultPort: 59101 }
   ];
 
-  var PROM_FIXED = {
-    metricsPath: '/metrics',
-    scheme: 'http',
-    scrapeInterval: '15s'
+  var PROM_KUBERNETES_DEFAULTS = {
+    master: 'k8s-master',
+    apiPort: '6443',
+    metricsPort: '30686',
+    tokenFile: '/usr/local/prometheus/privatedeploy_kubernetes_service.token'
   };
 
   function yamlQuote(value) {
@@ -374,9 +374,6 @@
   function renderJobLines(definition, entries) {
     var lines = [];
     lines.push('  - job_name: ' + yamlQuote(definition.jobName));
-    lines.push('    metrics_path: ' + yamlQuote(PROM_FIXED.metricsPath));
-    lines.push('    scheme: ' + yamlQuote(PROM_FIXED.scheme));
-    lines.push('    scrape_interval: ' + yamlQuote(PROM_FIXED.scrapeInterval));
     lines.push('    static_configs:');
 
     var unnamed = entries.filter(function (entry) { return !entry.name; });
@@ -395,6 +392,76 @@
       lines.push('          instance: ' + yamlQuote(entry.name));
     });
     return lines;
+  }
+
+  function renderKubernetesJobs(input, errors) {
+    var master = String(input.master || '').trim();
+    var apiPort = String(input.apiPort || '').trim();
+    var metricsPort = String(input.metricsPort || '').trim();
+    var tokenFile = String(input.tokenFile || '').trim();
+    if (master.includes(':') && !master.startsWith('[')) master = '[' + master + ']';
+    if (!/^(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[0-9a-f:.]*:[0-9a-f:.]*\])$/i.test(master)) {
+      errors.push({ field: 'master', code: 'err.promKubernetesHost' });
+    } else {
+      try { new URL('https://' + master); }
+      catch (err) { errors.push({ field: 'master', code: 'err.promKubernetesHost' }); }
+    }
+    [['apiPort', apiPort], ['metricsPort', metricsPort]].forEach(function (port) {
+      if (!/^\d{1,5}$/.test(port[1]) || Number(port[1]) < 1 || Number(port[1]) > 65535) {
+        errors.push({ field: port[0], code: 'err.promPortInvalid' });
+      }
+    });
+    if (!tokenFile.startsWith('/') || tokenFile === '/' || /[\x00-\x1f\x7f]/.test(tokenFile)) {
+      errors.push({ field: 'tokenFile', code: 'err.promTokenPath' });
+    }
+    if (errors.length) return [];
+
+    var apiAddress = master + ':' + Number(apiPort);
+    var token = yamlQuote(tokenFile);
+    return [
+      [
+        '  - job_name: privatedeploy_kubernetes_metrics',
+        '    static_configs:',
+        '      - targets:',
+        '          - ' + yamlQuote(master + ':' + Number(metricsPort)),
+        '        labels:',
+        '          origin_prometheus: kubernetes_service'
+      ],
+      [
+        '  - job_name: privatedeploy_kubernetes_service_cadvisor',
+        '    scheme: https',
+        '    metrics_path: /metrics/cadvisor',
+        '    tls_config:',
+        '      insecure_skip_verify: true',
+        '    bearer_token_file: ' + token,
+        '    kubernetes_sd_configs:',
+        '      - role: node',
+        '        api_server: ' + yamlQuote('https://' + apiAddress),
+        '        bearer_token_file: ' + token,
+        '        tls_config:',
+        '          insecure_skip_verify: true',
+        '    relabel_configs:',
+        '      - action: labelmap',
+        '        regex: __meta_kubernetes_node_label_(.+)',
+        '      - target_label: __address__',
+        '        replacement: ' + yamlQuote(apiAddress),
+        '      - target_label: origin_prometheus',
+        '        replacement: kubernetes_service',
+        '      - source_labels: [__meta_kubernetes_node_name]',
+        '        target_label: __metrics_path__',
+        '        replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor',
+        '    metric_relabel_configs:'
+      ].concat([['instance', 'node'], ['pod_name', 'pod'], ['container_name', 'container']].flatMap(function (label) {
+        return [
+          '      - source_labels: [' + label[0] + ']',
+          '        separator: ";"',
+          '        regex: (.+)',
+          '        target_label: ' + label[1],
+          '        replacement: $1',
+          '        action: replace'
+        ];
+      }))
+    ];
   }
 
   /*
@@ -423,6 +490,14 @@
       jobBlocks.push(renderJobLines(definition, analysis.entries));
     });
 
+    var kubernetes = inputs && inputs.kubernetes;
+    var kubernetesErrors = [];
+    if (kubernetes && kubernetes.enabled) jobBlocks.push.apply(jobBlocks, renderKubernetesJobs(kubernetes, kubernetesErrors));
+    analyses.kubernetes = { errors: kubernetesErrors, skipped: 0, duplicates: [] };
+    kubernetesErrors.forEach(function (error) {
+      errors.push({ group: 'kubernetes', field: error.field, code: error.code });
+    });
+
     if (errors.length) {
       return { ok: false, yaml: '', errors: errors, analyses: analyses, jobCount: jobBlocks.length };
     }
@@ -430,7 +505,8 @@
       return { ok: false, yaml: '', errors: [], analyses: analyses, jobCount: 0 };
     }
 
-    var yaml = 'scrape_configs:\n' + jobBlocks.map(function (lines) { return lines.join('\n'); }).join('\n') + '\n';
+    var yaml = 'global:\n  scrape_interval: 15s\n\nscrape_configs:\n' +
+      jobBlocks.map(function (lines) { return lines.join('\n'); }).join('\n\n') + '\n';
     return { ok: true, yaml: yaml, errors: [], analyses: analyses, jobCount: jobBlocks.length };
   }
 
@@ -453,7 +529,7 @@
     defaultSymbols: DEFAULT_SYMBOLS,
     defaultAmbiguous: DEFAULT_AMBIGUOUS,
     promGroups: PROM_GROUPS,
-    promFixed: PROM_FIXED,
+    promKubernetesDefaults: PROM_KUBERNETES_DEFAULTS,
     parseGroupList: parseGroupList,
     buildPrometheusYaml: buildPrometheusYaml
   };

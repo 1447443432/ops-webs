@@ -9,12 +9,12 @@
 <title>运维工具集 · Ops Toolkit</title>
 <link rel="icon" type="image/png" href="favicon.png?v=30">
 <script src="theme-init.js?v=30"></script>
-<link rel="stylesheet" href="styles.css?v=30">
+<link rel="stylesheet" href="styles.css?v=34">
 </head>
 <body>
-<div class="access-gate" id="accessGate">
+<div class="access-gate is-loading" id="accessGate">
   <div class="access-gate-card">
-    <p class="access-gate-title" id="accessGateTitle" data-i18n="gate.checking">正在校验访问策略…</p>
+    <p class="access-gate-title" id="accessGateTitle" role="status">正在加载工具站…</p>
     <p class="access-gate-msg" id="accessGateMsg" hidden></p>
     <button type="button" class="btn btn-primary" id="accessRetryBtn" data-i18n="gate.retry" hidden>重试</button>
   </div>
@@ -244,7 +244,7 @@
       <div class="panel-head">
         <div>
           <h2 data-i18n="prom.title">Prometheus 采集配置生成器</h2>
-          <p class="panel-desc" data-i18n="prom.desc">按固定监控分组录入抓取目标，实时生成 prometheus.yml 中可直接粘贴的 scrape_configs 片段。</p>
+          <p class="panel-desc" data-i18n="prom.desc">按监控分组录入目标，实时生成 prometheus.yaml。</p>
         </div>
         <div class="panel-head-actions">
           <span class="local-badge" data-i18n="common.localBadge">全部计算在浏览器本地完成，数据不会上传</span>
@@ -330,34 +330,37 @@
               </button>
             </header>
             <div class="group-body">
-              <label class="group-list-label" for="promList-kubernetes" data-i18n="prom.listKubernetes">kubernetes 清单</label>
-              <textarea id="promList-kubernetes" data-group-list="kubernetes" rows="4" spellcheck="false" data-i18n-placeholder="prom.sampleKubernetes" placeholder="10.0.0.8:9100;node-1
-10.0.0.9:9100" disabled></textarea>
-              <p class="group-format" data-i18n="prom.formatKubernetes">格式：ip:port;名称;是否隐藏。本组没有默认端口，必须写完整端口；第三段为 True 时跳过该条。</p>
-              <p class="group-example" data-i18n="prom.exampleKubernetes">示例：10.0.0.8:9100;node-1、10.0.0.9:9100</p>
+              <div class="prom-kubernetes-fields">
+                <label class="prom-field-wide"><span class="group-list-label" data-i18n="prom.kubernetesMaster">Master IP 或域名</span><input data-kubernetes-field="master" type="text" required disabled spellcheck="false"></label>
+                <label><span class="group-list-label" data-i18n="prom.kubernetesApiPort">API 端口</span><input data-kubernetes-field="apiPort" type="number" min="1" max="65535" required disabled></label>
+                <label><span class="group-list-label" data-i18n="prom.kubernetesMetricsPort">Metrics 端口</span><input data-kubernetes-field="metricsPort" type="number" min="1" max="65535" required disabled></label>
+                <label class="prom-field-wide"><span class="group-list-label" data-i18n="prom.kubernetesToken">Token 文件路径</span><input data-kubernetes-field="tokenFile" type="text" required disabled spellcheck="false"></label>
+              </div>
+              <p class="group-format" data-i18n="prom.kubernetesTls">生成的 Kubernetes API 配置会跳过 TLS 证书验证，以兼容自签名证书。</p>
               <div class="group-msgs" data-group-msgs="kubernetes" aria-live="polite"></div>
             </div>
           </article>
 
         </div>
 
-        <section class="yaml-panel" id="yamlPanel" aria-label="prometheus.yml">
+        <section class="yaml-panel" id="yamlPanel" aria-label="prometheus.yaml">
           <header class="yaml-head">
-            <div class="yaml-file"><span class="yaml-dot" aria-hidden="true"></span>prometheus.yml</div>
+            <div class="yaml-file"><span class="yaml-dot" aria-hidden="true"></span>prometheus.yaml</div>
             <div class="yaml-actions">
+              <button type="button" class="btn btn-ghost btn-small" id="yamlCommandBtn" aria-pressed="false" disabled data-i18n="prom.showCommand">写入命令</button>
               <button type="button" class="btn btn-ghost btn-small" id="copyYamlBtn" disabled data-i18n="common.copy">复制</button>
               <button type="button" class="btn btn-ghost btn-small" id="downloadYamlBtn" disabled data-i18n="common.download">下载</button>
               <button type="button" class="btn btn-ghost btn-small" id="fullscreenYamlBtn" aria-pressed="false" data-i18n="common.fullscreen">全屏</button>
             </div>
           </header>
-          <pre class="yaml-pre" id="yamlPre"><code id="yamlPlain"></code></pre>
+          <pre class="yaml-pre" id="yamlPre" tabindex="0" hidden><code id="yamlPlain"></code></pre>
           <div class="yaml-empty" id="yamlEmpty">
             <p class="yaml-empty-title" data-i18n="prom.emptyTitle">尚无可生成的有效目标</p>
-            <p data-i18n="prom.emptyDesc">启用至少一个分组，并在清单中填写有效目标，即可实时生成 scrape_configs 片段。</p>
+            <p data-i18n="prom.emptyDesc">启用至少一个分组，并填写有效目标，即可生成配置。</p>
             <p class="yaml-empty-example" data-i18n="prom.emptyExample">示例：172.17.31.241;nginx-01</p>
             <p class="yaml-status" id="yamlStatus" hidden></p>
           </div>
-          <footer class="yaml-foot" data-i18n="prom.panelFoot">固定值：metrics_path /metrics · scheme http · scrape_interval 15s</footer>
+          <footer class="yaml-foot"><span id="yamlFootHint">已有配置？请先备份，再合并需要的采集任务。</span><span id="yamlLineCount" hidden></span></footer>
         </section>
       </div>
     </section>
@@ -403,11 +406,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=30"></script>
+<script src="i18n.js?v=34"></script>
 <script src="tools-core.js?v=30"></script>
 <script src="module-icons.js?v=30"></script>
-<script src="site-auth.js?v=30"></script>
+<script src="site-auth.js?v=33"></script>
 <script src="site-admin.js?v=30"></script>
-<script src="app.js?v=30"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

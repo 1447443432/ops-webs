@@ -67,15 +67,15 @@ location /ops/ {
 
 文档引用时，在站点地址或工具路径末尾加语言参数。
 
-| 界面语言 | 站点入口 | Base64 解码直达 |
-| --- | --- | --- |
-| 中文 | `/?lang=zh` | `/tools/decode?lang=zh` |
-| English | `/?lang=en` | `/tools/decode?lang=en` |
-| 日本語 | `/?lang=ja` | `/tools/decode?lang=ja` |
+| 界面语言 | 站点入口 | Compute 解码直达 | 本地和 Docker 解码直达 |
+| --- | --- | --- | --- |
+| 中文 | `/?lang=zh` | `/?tool=decode&lang=zh` | `/tools/decode?lang=zh` |
+| English | `/?lang=en` | `/?tool=decode&lang=en` | `/tools/decode?lang=en` |
+| 日本語 | `/?lang=ja` | `/?tool=decode&lang=ja` | `/tools/decode?lang=ja` |
 
 参数缺失或无效时使用中文。通过顶部下拉菜单切换语言后，地址会更新，继续切换工具或刷新时都会沿用该语言。自定义模块名、账号名和工具输入保留原文。
 
-本地开发服务已支持普通工具路径。旧链接 `/?lang=en#/tools/decode` 和 `/#/tools/decode?lang=en` 仍可访问。Compute 静态托管如果尚未配置路由回退，请继续使用 `/?lang=en#/tools/decode`。启用普通路径时需将站点页面路由回退到 `index.html`，并在该文件的 `<html>` 元素上设置 `data-routing="path"`。
+Compute 静态托管通过首页的 `tool` 参数打开指定工具。本地和 Docker 支持普通工具路径及配置的部署前缀。旧链接 `/?lang=en#/tools/decode` 和 `/#/tools/decode?lang=en` 仍可访问，打开后会转换为当前环境的链接格式。
 
 ## 选择数据源
 
@@ -87,25 +87,8 @@ location /ops/ {
 
 数据源由服务端运行环境决定。进入本地地址或 Compute 地址即可使用对应数据源。两边的账号、模块和策略各自保存，切换入口不会迁移数据。
 
-## 明道云工作表与图标
+## 明道云工作表
 
-沿用「运维实施知识库 / 工具站模块配置 / 全部视图」。同一张表通过「记录类型」区分模块、账号和系统配置。图标配置随模块记录保存。
+`calm-horse` 的目标数据源为「运维实施知识库 → 工具站模块配置」，工作表 ID 为 `6b0956e6c6718e4e9eb1d585`。Compute 使用「全部」视图。同一张表用「记录类型」区分模块配置、站点账号和系统配置。
 
-| 字段 | 类型 | 值 |
-| --- | --- | --- |
-| 模块图标 | 可空的多行文本，字符上限至少 16,000 | 空值使用默认图标，内置图标保存标识，自定义图标保存 PNG 缩略图 |
-
-管理员在「站点管理 → 模块管理」新增或编辑模块，展开「图标」，即可在默认、内置和自定义图标之间切换。自定义上传支持 PNG、JPG、WebP 和 ICO，原图最大 2 MB，宽高上限均为 4096 像素。浏览器生成带透明背景的 PNG 缩略图，预览和最终保存使用同一张图。
-
-这项功能新增一个字段即可。当前 Compute 的工作表写入组件只支持引用已有附件，网站上传文件无法直接写入附件字段。需要留存可下载的原图时，再评估启用一个限传单文件的附件字段和对应上传权限。
-
-### 启用线上图标
-
-1. 在工作表添加「模块图标」，设为可选多行文本，获取实际字段 ID。
-2. 将字段 ID 纳入 Compute `module-config` 连接在 `/api/site` 的读取、新增和修改授权，沿用关闭工作流的设置。
-3. 运行 `npm run prepare:hap`。将生成的 `functions/site/module-icons.cjs` 随 `/api/site` 一起打包，在该函数设置 `HAP_MODULE_ICON_FIELD_ID` 为已授权的字段 ID。连接组件和授权范围由平台生成。
-4. 发布预览，分别验证内置图标、ICO 上传和恢复默认图标。刷新页面并在工作表核对该模块的字段值。
-
-配置完成前，模块使用默认图标，管理弹窗会提示图标存储尚未启用。
-
-更多数据字段和接口约定见 [开发方案](docs/DEVELOPMENT_PLAN.md)，交接和发布记录见 [实施记录](docs/IMPLEMENTATION_LOG.md)。
+工作表字段类型、必填规则、对应功能和变更步骤集中记录在 [工作表字段清单](docs/HAP_WORKSHEET_SCHEMA.md)。接口约定见 [开发方案](docs/DEVELOPMENT_PLAN.md#hap-数据与接口约定)，交接和发布记录见 [实施记录](docs/IMPLEMENTATION_LOG.md)。

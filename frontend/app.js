@@ -683,13 +683,23 @@
   var yamlPlain = document.getElementById('yamlPlain');
   var yamlEmpty = document.getElementById('yamlEmpty');
   var yamlStatus = document.getElementById('yamlStatus');
+  var yamlLineCount = document.getElementById('yamlLineCount');
+  var yamlFootHint = document.getElementById('yamlFootHint');
   var copyYamlBtn = document.getElementById('copyYamlBtn');
+  var yamlCommandBtn = document.getElementById('yamlCommandBtn');
   var downloadYamlBtn = document.getElementById('downloadYamlBtn');
   var fullscreenYamlBtn = document.getElementById('fullscreenYamlBtn');
   var clearPromBtn = document.getElementById('clearPromBtn');
 
   var currentYaml = '';
+  var showYamlCommand = false;
   var isFullscreen = false;
+
+  function yamlPreviewText() {
+    return showYamlCommand
+      ? "cd /usr/local/prometheus\n\ncat > prometheus.yaml << 'EOF'\n" + currentYaml + 'EOF\n'
+      : currentYaml;
+  }
 
   function highlightYaml(text) {
     return String(text).split('\n').map(function (line) {
@@ -708,6 +718,8 @@
           '<span class="yaml-string">' + escapeHtml(listMatch[3]) + '</span>';
       }
       return escapeHtml(line);
+    }).map(function (line) {
+      return '<span class="yaml-line">' + line + '</span>';
     }).join('\n');
   }
 
@@ -720,11 +732,11 @@
     PROM_IDS.forEach(function (id) {
       var card = promCard(id);
       var toggle = card.querySelector('[data-group-toggle]');
-      var list = card.querySelector('[data-group-list]');
-      inputs[id] = {
-        enabled: toggle.getAttribute('aria-checked') === 'true',
-        text: list.value
-      };
+      var input = { enabled: toggle.getAttribute('aria-checked') === 'true' };
+      card.querySelectorAll('textarea, [data-kubernetes-field]').forEach(function (field) {
+        input[field.dataset.kubernetesField || 'text'] = field.value;
+      });
+      inputs[id] = input;
     });
     return inputs;
   }
@@ -733,12 +745,19 @@
     var card = promCard(id);
     var box = card.querySelector('[data-group-msgs]');
     box.innerHTML = '';
+    card.querySelectorAll('[aria-invalid]').forEach(function (field) { field.removeAttribute('aria-invalid'); });
     if (!input.enabled || !analysis) return;
 
     analysis.errors.forEach(function (error) {
       var line = document.createElement('p');
       line.className = 'msg-error';
-      line.textContent = t('prom.lineError', { line: error.line, reason: t(error.code) });
+      if (error.field) {
+        var field = card.querySelector('[data-kubernetes-field="' + error.field + '"]');
+        field.setAttribute('aria-invalid', 'true');
+        line.textContent = t('prom.fieldError', { field: field.labels[0].textContent.trim(), reason: t(error.code) });
+      } else {
+        line.textContent = t('prom.lineError', { line: error.line, reason: t(error.code) });
+      }
       box.appendChild(line);
     });
 
@@ -758,15 +777,15 @@
 
   function updatePrometheus() {
     if (!promGroupsEl) return;
+    yamlFootHint.textContent = t(showYamlCommand ? 'prom.commandFoot' : 'prom.panelFoot');
     var inputs = readPromInputs();
 
     PROM_IDS.forEach(function (id) {
       var card = promCard(id);
       var toggle = card.querySelector('[data-group-toggle]');
-      var list = card.querySelector('[data-group-list]');
       var on = inputs[id].enabled;
       card.classList.toggle('is-off', !on);
-      list.disabled = !on;
+      card.querySelectorAll('textarea, [data-kubernetes-field]').forEach(function (field) { field.disabled = !on; });
       toggle.querySelector('.switch-text').textContent = t(on ? 'prom.enabled' : 'prom.disabled');
       toggle.setAttribute('aria-label', t('prom.enableGroup', { group: t(PROM_TITLE_KEYS[id]) }));
     });
@@ -779,18 +798,24 @@
 
     if (result.ok) {
       currentYaml = result.yaml;
-      yamlPlain.innerHTML = highlightYaml(result.yaml);
+      var preview = yamlPreviewText().trimEnd();
+      yamlPlain.innerHTML = highlightYaml(preview);
+      yamlLineCount.textContent = t('prom.lineCount', { n: preview.split('\n').length });
+      yamlLineCount.hidden = false;
       yamlPre.hidden = false;
       yamlEmpty.hidden = true;
       yamlStatus.hidden = true;
       copyYamlBtn.disabled = false;
+      yamlCommandBtn.disabled = false;
       downloadYamlBtn.disabled = false;
     } else {
       currentYaml = '';
       yamlPlain.innerHTML = '';
+      yamlLineCount.hidden = true;
       yamlPre.hidden = true;
       yamlEmpty.hidden = false;
       copyYamlBtn.disabled = true;
+      yamlCommandBtn.disabled = true;
       downloadYamlBtn.disabled = true;
       if (result.errors.length) {
         yamlStatus.textContent = t('prom.fixErrors', { n: result.errors.length });
@@ -817,6 +842,10 @@
   }
 
   if (promGroupsEl) {
+    var kubernetesFields = promCard('kubernetes').querySelectorAll('[data-kubernetes-field]');
+    kubernetesFields.forEach(function (field) {
+      field.value = T.promKubernetesDefaults[field.dataset.kubernetesField];
+    });
     promGroupsEl.addEventListener('click', function (event) {
       var toggle = event.target.closest('[data-group-toggle]');
       if (!toggle) return;
@@ -825,17 +854,24 @@
       updatePrometheus();
       if (on) {
         var card = toggle.closest('.group-card');
-        var list = card.querySelector('[data-group-list]');
+        var list = card.querySelector('textarea, [data-kubernetes-field]');
         if (list) list.focus();
       }
     });
 
     promGroupsEl.addEventListener('input', function (event) {
-      if (event.target.matches('[data-group-list]')) updatePrometheus();
+      if (event.target.matches('[data-group-list], [data-kubernetes-field]')) updatePrometheus();
+    });
+
+    yamlCommandBtn.addEventListener('click', function () {
+      showYamlCommand = !showYamlCommand;
+      yamlCommandBtn.setAttribute('aria-pressed', String(showYamlCommand));
+      updatePrometheus();
+      yamlPre.scrollTop = 0;
     });
 
     copyYamlBtn.addEventListener('click', function () {
-      copyText(currentYaml, {
+      copyText(yamlPreviewText(), {
         btn: copyYamlBtn,
         sourceEl: yamlPre,
         message: t('common.copied'),
@@ -853,7 +889,7 @@
         var url = URL.createObjectURL(blob);
         var link = document.createElement('a');
         link.href = url;
-        link.download = 'prometheus.yml';
+        link.download = 'prometheus.yaml';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -875,7 +911,7 @@
         var card = promCard(id);
         var toggle = card.querySelector('[data-group-toggle]');
         toggle.setAttribute('aria-checked', 'false');
-        card.querySelector('[data-group-list]').value = '';
+        card.querySelectorAll('textarea, [data-kubernetes-field]').forEach(function (field) { field.value = ''; });
       });
       updatePrometheus();
       toast(t('prom.cleared'));
@@ -967,6 +1003,7 @@
   }
 
   async function checkSiteAccess() {
+    if (accessGate) accessGate.classList.add('is-loading');
     if (accessRetryBtn) {
       accessRetryBtn.disabled = true;
       accessRetryBtn.hidden = true;
@@ -995,6 +1032,7 @@
       if (shellEl) shellEl.hidden = false;
       if (accessGate) accessGate.hidden = true;
     } catch (err) {
+      if (accessGate) accessGate.classList.remove('is-loading');
       if (accessGateTitle) accessGateTitle.textContent = t('gate.failedTitle');
       if (accessGateMsg) {
         accessGateMsg.textContent = t('gate.failedMsg');
