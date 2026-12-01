@@ -8,16 +8,19 @@
 
   var I18N = window.I18N;
   var T = window.OpsTools;
+  var plugin = Boolean(window.__opsToolkitPlugin);
 
   var languageTags = { zh: 'zh-CN', en: 'en', ja: 'ja' };
   function languageFromUrl() {
-    return I18N.urlLanguage(location.href) || 'zh';
+    return (!plugin && I18N.urlLanguage(location.href)) || 'zh';
   }
   var lang = languageFromUrl();
   var layout = document.documentElement.dataset;
   var routeBase = layout.routing === 'path' ? layout.basePath || '' : null;
-  var entryUrl = I18N.localizedUrl(location.href, undefined, undefined, routeBase);
-  if (entryUrl.href !== location.href) history.replaceState(history.state, '', entryUrl);
+  if (!plugin) {
+    var entryUrl = I18N.localizedUrl(location.href, undefined, undefined, routeBase);
+    if (entryUrl.href !== location.href) history.replaceState(history.state, '', entryUrl);
+  }
   var started = false;
   window.__getLang = function () { return lang; };
   var refreshDynamic = null;
@@ -97,7 +100,7 @@
   languageOptions.forEach(function (option) {
     option.addEventListener('click', function () {
       lang = option.dataset.language;
-      history.replaceState(history.state, '', I18N.localizedUrl(location.href, lang, undefined, routeBase));
+      if (!plugin) history.replaceState(history.state, '', I18N.localizedUrl(location.href, lang, undefined, routeBase));
       languageMenu.open = false;
       langToggle.focus();
       applyLanguage();
@@ -133,6 +136,9 @@
 
   applyTheme();
   applyLanguage();
+  document.querySelectorAll('[data-tool-icon]').forEach(function (icon) {
+    icon.innerHTML = window.ModuleIcons?.svg(icon.dataset.toolIcon) || '';
+  });
 
   /* ------------------------------------------------------------------ *
    * 通用工具
@@ -302,6 +308,7 @@
     var path = encodePathEl.value.trim();
     var content = encodeContentEl.value;
     var pathError = path ? T.validateFilePath(path) : '';
+    clearEncodeBtn.disabled = !(encodePathEl.value || content);
 
     currentEncode = '';
     encodeResultEl.textContent = '';
@@ -321,7 +328,7 @@
 
     if (!path || content.trim() === '') return;
 
-    currentEncode = T.formatMountEntry(T.deriveVarName(path), path, content);
+    currentEncode = T.formatMountEntry(T.deriveVarName(path), path, T.formatJsonContent(content));
     encodeResultEl.textContent = currentEncode;
     encodeResultPre.hidden = false;
     encodePlaceholder.hidden = true;
@@ -331,8 +338,26 @@
   if (encodePathEl) {
     var debouncedEncode = debounce(updateEncode, 200);
 
-    encodePathEl.addEventListener('input', debouncedEncode);
-    encodeContentEl.addEventListener('input', debouncedEncode);
+    function formatEncodeContent() {
+      var formatted = T.formatJsonContent(encodeContentEl.value);
+      if (formatted !== encodeContentEl.value) encodeContentEl.value = formatted;
+    }
+
+    function onEncodeInput() {
+      clearEncodeBtn.disabled = !(encodePathEl.value || encodeContentEl.value);
+      currentEncode = '';
+      copyEncodeBtn.disabled = true;
+      debouncedEncode();
+    }
+    encodePathEl.addEventListener('input', onEncodeInput);
+    encodeContentEl.addEventListener('input', function (event) {
+      if (event.inputType === 'insertFromPaste') formatEncodeContent();
+      onEncodeInput();
+    });
+    encodeContentEl.addEventListener('change', function () {
+      formatEncodeContent();
+      updateEncode();
+    });
 
     clearEncodeBtn.addEventListener('click', function () {
       encodePathEl.value = '';
@@ -369,16 +394,19 @@
     decodePathEl.value = '';
     decodePathEl.placeholder = t('decode.pathPlaceholder');
     decodeBodyEl.value = '';
+    decodePathEl.disabled = true;
+    decodeBodyEl.disabled = true;
     copyPathBtn.disabled = true;
     copyBodyBtn.disabled = true;
   }
 
   function showDecodeError(code, text) {
     var quotes = text.match(/['"]/g);
+    var reason = quotes && quotes.length === 1 ? 'decode.unpairedQuote' : code;
     var title = document.createElement('strong');
     var message = document.createElement('p');
-    title.textContent = t('decode.errorTitle');
-    message.textContent = t(quotes && quotes.length === 1 ? 'decode.unpairedQuote' : code);
+    title.textContent = t(reason === 'err.b64NotUtf8' ? 'decode.textErrorTitle' : 'decode.errorTitle');
+    message.textContent = t(reason);
     decodeInputError.replaceChildren(title, message);
     decodeInputEl.setAttribute('aria-invalid', 'true');
   }
@@ -391,6 +419,7 @@
     resetDecodeOutput();
 
     var text = decodeInputEl.value.trim();
+    clearDecodeBtn.disabled = !decodeInputEl.value;
     if (!text) return;
 
     var parsed = T.parseEnvInput(text);
@@ -408,18 +437,24 @@
     if (decoded.path) {
       decodePathEl.value = decoded.path;
       decodePathEl.placeholder = '';
+      decodePathEl.disabled = false;
       copyPathBtn.disabled = false;
     } else {
       decodePathEl.placeholder = t('decode.noPath');
     }
 
-    decodeBodyEl.value = decoded.body;
+    decodeBodyEl.value = T.formatJsonContent(decoded.body);
+    decodeBodyEl.disabled = decoded.body === '';
     copyBodyBtn.disabled = decoded.body === '';
   }
 
   if (decodeInputEl) {
     var debouncedDecode = debounce(updateDecode, 200);
-    decodeInputEl.addEventListener('input', debouncedDecode);
+    decodeInputEl.addEventListener('input', function () {
+      clearDecodeBtn.disabled = !decodeInputEl.value;
+      resetDecodeOutput();
+      debouncedDecode();
+    });
 
     clearDecodeBtn.addEventListener('click', function () {
       decodeInputEl.value = '';
@@ -471,6 +506,10 @@
   var pwdNotice = document.getElementById('pwdNotice');
   var pwdError = document.getElementById('pwdError');
   var pwdHistoryList = document.getElementById('pwdHistoryList');
+  var pwdHistoryPager = document.getElementById('pwdHistoryPager');
+  var pwdHistoryPrev = document.getElementById('pwdHistoryPrev');
+  var pwdHistoryNext = document.getElementById('pwdHistoryNext');
+  var pwdHistoryPage = document.getElementById('pwdHistoryPage');
   var clearHistoryBtn = document.getElementById('clearHistoryBtn');
 
   var PWD_SET_LABELS = {
@@ -484,6 +523,8 @@
   var pwdErrorCode = '';
   var lastDropped = [];
   var pwdHistory = [];
+  var historyPage = 0;
+  var HISTORY_PAGE_SIZE = 6;
 
   function getPasswordSets() {
     var sets = [];
@@ -533,6 +574,13 @@
 
   function renderHistory() {
     if (!pwdHistoryList) return;
+    var pages = Math.max(1, Math.ceil(pwdHistory.length / HISTORY_PAGE_SIZE));
+    historyPage = Math.max(0, Math.min(historyPage, pages - 1));
+    pwdHistoryPager.hidden = pages === 1;
+    pwdHistoryPrev.disabled = historyPage === 0;
+    pwdHistoryNext.disabled = historyPage === pages - 1;
+    pwdHistoryPage.textContent = pages > 1 ? t('password.historyPage', { page: historyPage + 1, total: pages }) : '';
+    clearHistoryBtn.disabled = pwdHistory.length === 0;
     pwdHistoryList.innerHTML = '';
     if (!pwdHistory.length) {
       var empty = document.createElement('p');
@@ -541,14 +589,15 @@
       pwdHistoryList.appendChild(empty);
       return;
     }
-    pwdHistory.forEach(function (pwd) {
+    var start = historyPage * HISTORY_PAGE_SIZE;
+    pwdHistory.slice(start, start + HISTORY_PAGE_SIZE).forEach(function (pwd) {
       var row = document.createElement('div');
       row.className = 'history-row';
       var code = document.createElement('code');
       code.textContent = pwd;
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'btn btn-ghost btn-small';
+      btn.className = 'btn btn-secondary btn-small';
       btn.textContent = t('common.copy');
       btn.addEventListener('click', function () {
         copyText(pwd, { btn: btn, sourceEl: code });
@@ -562,6 +611,7 @@
   function pushHistory(pwd) {
     pwdHistory.unshift(pwd);
     if (pwdHistory.length > 20) pwdHistory.length = 20;
+    historyPage = 0;
     renderHistory();
   }
 
@@ -655,6 +705,16 @@
       });
     });
 
+    pwdHistoryPrev.addEventListener('click', function () {
+      historyPage--;
+      renderHistory();
+      if (pwdHistoryPrev.disabled) pwdHistoryNext.focus({ preventScroll: true });
+    });
+    pwdHistoryNext.addEventListener('click', function () {
+      historyPage++;
+      renderHistory();
+      if (pwdHistoryNext.disabled) pwdHistoryPrev.focus({ preventScroll: true });
+    });
     clearHistoryBtn.addEventListener('click', function () {
       pwdHistory = [];
       renderHistory();
@@ -779,6 +839,14 @@
     if (!promGroupsEl) return;
     yamlFootHint.textContent = t(showYamlCommand ? 'prom.commandFoot' : 'prom.panelFoot');
     var inputs = readPromInputs();
+    clearPromBtn.disabled = !PROM_IDS.some(function (id) {
+      var input = inputs[id];
+      if (input.enabled) return true;
+      if (id !== 'kubernetes') return Boolean(input.text);
+      return Object.keys(T.promKubernetesDefaults).some(function (field) {
+        return input[field] && input[field] !== T.promKubernetesDefaults[field];
+      });
+    });
 
     PROM_IDS.forEach(function (id) {
       var card = promCard(id);
@@ -999,6 +1067,25 @@
 
   applyLanguage();
   selectTool(DEFAULT_TOOL);
+  if (plugin) {
+    window.__clearPluginTools = function () {
+      encodePathEl.value = '';
+      encodeContentEl.value = '';
+      updateEncode();
+      decodeInputEl.value = '';
+      updateDecode();
+      pwdHistory = [];
+      clearPasswordOutput();
+      renderHistory();
+      PROM_IDS.forEach(function (id) {
+        var card = promCard(id);
+        card.querySelector('[data-group-toggle]').setAttribute('aria-checked', 'false');
+        card.querySelectorAll('textarea, [data-kubernetes-field]').forEach(function (field) { field.value = ''; });
+      });
+      if (isFullscreen) setFullscreen(false);
+      updatePrometheus();
+    };
+  }
   started = true;
   }
 
@@ -1012,8 +1099,8 @@
     if (accessGateTitle) accessGateTitle.textContent = t('gate.checking');
 
     try {
-      if (layout.backend !== 'sqlite') {
-        var authModule = await import('/mingo_auth_client.js');
+      if (!plugin && layout.backend !== 'sqlite') {
+        var authModule = await import(/* webpackIgnore: true */ '/mingo_auth_client.js');
         if (!authModule || typeof authModule.bootstrapSiteAccess !== 'function') {
           throw new Error('site access module unavailable');
         }

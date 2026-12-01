@@ -9,6 +9,51 @@ const { join } = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { test } = require('node:test');
 const { createLocalServer } = require('../dev-server.cjs');
+const { decodeBase64ToText, decodeMountValue, encodeUtf8Base64, formatJsonContent, formatMountEntry, parseEnvInput } = require('../frontend/tools-core.js');
+
+test('validates Base64 endings before trying to read UTF-8 config text', () => {
+  const decode = (value) => decodeMountValue(parseEnvInput(value).value);
+  assert.equal(decode('111').code, 'err.b64InvalidFormat');
+  assert.equal(decode('11122').code, 'err.b64InvalidLength');
+  assert.equal(decode('110').code, 'err.b64NotUtf8');
+  assert.equal(decode('Z!').code, 'err.b64InvalidChars');
+  for (const value of ['111=', 'Zh', 'Zg=', 'Z=g=', 'Zg===', '+_8=']) {
+    assert.equal(decodeBase64ToText(value).code, 'err.b64InvalidFormat', value);
+  }
+  assert.equal(decode('Zg==').body, 'f');
+  assert.equal(decode('Zg').body, 'f');
+  assert.equal(decode('Zm\t9v\n').body, 'foo');
+  assert.equal(decode('8J-YgA').body, '😀');
+
+  const path = '/app/config.json';
+  const text = '{"名称":"配置"}';
+  const entry = formatMountEntry('ENV_SERVICE_CONFIG_APP', path, text);
+  assert.deepEqual(decode(entry), { ok: true, path, body: text, combined: true });
+  assert.equal(decodeMountValue('110:111').code, 'err.b64CombinedInvalid');
+  assert.equal(decodeMountValue(encodeUtf8Base64(path) + ':/w==').code, 'err.b64NotUtf8');
+});
+
+test('formats JSON config without changing its values', () => {
+  const text = String.raw`"\u0061  {,[]} \" \\"`;
+  const source = '{"2":9223372036854775807,"1":[' + text + ',{ },[ ],-0,1e+309]}';
+  const formatted = [
+    '{',
+    '  "2": 9223372036854775807,',
+    '  "1": [',
+    '    ' + text + ',',
+    '    {},',
+    '    [],',
+    '    -0,',
+    '    1e+309',
+    '  ]',
+    '}'
+  ].join('\n');
+  assert.equal(formatJsonContent(source), formatted);
+  assert.equal(formatJsonContent(formatted), formatted);
+  assert.equal(formatJsonContent(' [ { "ok":true } ] '), '[\n  {\n    "ok": true\n  }\n]');
+  assert.equal(formatJsonContent('server:\r\n  port: 8080\r\n'), 'server:\r\n  port: 8080\r\n');
+  assert.equal(formatJsonContent('{ "draft":'), '{ "draft":');
+});
 
 test('local SQLite site handles the account and module lifecycle', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'ops-toolkit-test-'));

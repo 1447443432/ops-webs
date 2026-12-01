@@ -1,10 +1,36 @@
 # 运维工具集
 
-提供配置文件 Base64 编解码、密码生成、Prometheus 采集配置生成和外部页面入口。管理员可维护模块、站点账号和密码策略。
+提供 HAP 配置文件 Base64 编解码、密码生成、Prometheus 采集配置生成和外部页面入口。同一套工具前端可运行在明道云自定义视图和独立站点中。
 
-## 本地运行
+## 明道云视图插件
 
-需要 Node.js 22.13 或以上。项目无需安装第三方依赖。
+在「运维实施知识库 → 工具站模块配置」中打开插件视图。插件复用明道云应用中的登录身份和「用户与角色」，通过工作表 SDK 读取模块目录。管理员可从「系统配置 → 模块管理」新增、编辑和排序模块。
+
+- 「显示」的模块可在应用内和公开链接访问，「隐藏」的模块仅应用管理员可见、可用。
+- 编辑模块时可选择内置图标。已保存的模块还可选本地图片并确认上传，图片写入当前记录的「模块图标附件」字段。
+- 填写「规则文档链接」后，工具标题旁显示「规则文档」，点击在新标签页打开。留空时隐藏入口。
+- 内置工具的计算在浏览器完成。密码生成历史保存在当前页面内存中。
+
+部署与维护步骤见 [插件实施手册](docs/HAP_VIEW_PLUGIN_RELEASE.md)，包括明道云视图配置、构建、选择提交、验收和回退。
+
+### 本地构建插件
+
+需要 Node.js 22.13 或以上。首次安装明道云 CLI 时运行 `npm install -g mdye-cli`。从仓库根目录执行以下命令。
+
+```sh
+npm test
+cd hap-view-plugin
+npm ci
+mdye build
+```
+
+联调时在 `hap-view-plugin/` 运行 `mdye start`，把输出的脚本地址加载到明道云视图的「开发调试」。Git 分支用于管理源码，目标视图通过明道云的提交历史选择运行版本。 [明道云视图插件开发文档](https://help.mingdao.com/extensions/developer/view/)
+
+## 独立站点
+
+### 本地运行
+
+需要 Node.js 22.13 或以上。独立站点使用 Node.js 自带的 SQLite，从仓库根目录启动即可。
 
 ```powershell
 npm run dev
@@ -16,7 +42,7 @@ npm run dev
 | --- | --- |
 | 普通启动 | `npm start` |
 | 运行测试 | `npm test` |
-| 改用其他端口 | `$env:PORT='8788'; npm run dev` |
+| 改用其他端口 | `$env:PORT='8790'; npm run dev` |
 | 使用独立的临时数据库 | `$env:OPS_TOOLKIT_DB=':memory:'; npm run dev` |
 | 关闭自动打开浏览器 | `$env:OPS_TOOLKIT_OPEN='0'; npm run dev` |
 
@@ -33,9 +59,9 @@ npm run dev
 
 站点会打开 `http://127.0.0.1:8787/ops/`。例如 `/ops/tools/decode?lang=ja` 是日文解码工具的直达链接。页面、资源、API 和站点会话均使用该前缀。改变挂载路径后需重新登录。
 
-## Docker 部署
+### Docker 部署
 
-在安装了 Docker 和 Compose 的主机上运行：
+在安装了 Docker 和 Compose 的主机上运行以下命令。
 
 ```sh
 docker compose up -d --build
@@ -51,7 +77,7 @@ OPS_TOOLKIT_BASE_PATH=/ops
 OPS_TOOLKIT_HOST_PORT=8787
 ```
 
-经反向代理对外提供 HTTPS 时，把 `OPS_TOOLKIT_PUBLIC_ORIGIN` 设为浏览器访问的源地址，例如 `https://tools.example.com`。代理应保留客户端的 `Host` 和完整请求路径。以宿主机上的 Nginx 为例，可在相应 HTTPS 虚拟主机中配置：
+经反向代理对外提供 HTTPS 时，把 `OPS_TOOLKIT_PUBLIC_ORIGIN` 设为浏览器访问的源地址，例如 `https://tools.example.com`。代理应保留客户端的 `Host` 和完整请求路径。宿主机上的 Nginx 可在相应 HTTPS 虚拟主机中使用以下配置。
 
 ```nginx
 location = /ops { return 308 /ops/$is_args$args; }
@@ -61,11 +87,11 @@ location /ops/ {
 }
 ```
 
-对外开放前，先通过本机地址完成首任管理员初始化。容器独立运行 SQLite 数据源。Compute 托管仍使用它的工作表连接。
+对外开放前，先通过本机地址完成首任管理员初始化。
 
-## 多语言链接
+### 多语言链接
 
-文档引用时，在站点地址或工具路径末尾加语言参数。
+独立站点链接可附带语言参数。
 
 | 界面语言 | 站点入口 | Compute 解码直达 | 本地和 Docker 解码直达 |
 | --- | --- | --- | --- |
@@ -77,18 +103,14 @@ location /ops/ {
 
 Compute 静态托管通过首页的 `tool` 参数打开指定工具。本地和 Docker 支持普通工具路径及配置的部署前缀。旧链接 `/?lang=en#/tools/decode` 和 `/#/tools/decode?lang=en` 仍可访问，打开后会转换为当前环境的链接格式。
 
-## 选择数据源
+## 数据源与文档
 
-| 使用场景 | 数据源 | 如何进入 |
+| 运行方式 | 数据源 | 参考 |
 | --- | --- | --- |
-| 本地开发和调试 | SQLite | 在仓库根目录运行 `npm run dev` 或 `npm start` |
-| Docker 自托管 | SQLite 命名卷 | 在仓库根目录运行 `docker compose up -d --build` |
-| 在线预览和正式运行 | 明道云工作表 | 在 HAP Compute 发布前端和两个函数，并通过 `module-config` 授权访问已有工作表 |
+| 明道云视图插件 | 工作表中的模块记录，角色由 HAP 管理 | [插件设计](docs/HAP_VIEW_PLUGIN_DESIGN.md) · [插件实施手册](docs/HAP_VIEW_PLUGIN_RELEASE.md) |
+| 独立站点 | 本地 SQLite 或 Docker 数据卷，站点管理账号 | [独立站点开发方案](docs/DEVELOPMENT_PLAN.md) |
+| 已有 HAP Compute 站点 | 通过 `module-config` 连接读写工作表，沿用站点账号流程 | [Compute 接入与验收](docs/HAP_WORKSHEET_SCHEMA.md#compute-接入与验收) |
 
-数据源由服务端运行环境决定。进入本地地址或 Compute 地址即可使用对应数据源。两边的账号、模块和策略各自保存，切换入口不会迁移数据。
-
-## 明道云工作表
-
-`calm-horse` 的目标数据源为「运维实施知识库 → 工具站模块配置」，工作表 ID 为 `6b0956e6c6718e4e9eb1d585`。Compute 使用「全部」视图。同一张表用「记录类型」区分模块配置、站点账号和系统配置。
-
-工作表字段类型、必填规则、对应功能和变更步骤集中记录在 [工作表字段清单](docs/HAP_WORKSHEET_SCHEMA.md)。接口约定见 [开发方案](docs/DEVELOPMENT_PLAN.md#hap-数据与接口约定)，交接和发布记录见 [实施记录](docs/IMPLEMENTATION_LOG.md)。
+- [工作表字段清单](docs/HAP_WORKSHEET_SCHEMA.md)
+- [实施记录](docs/IMPLEMENTATION_LOG.md)
+- [问题与界面优化记录](docs/issues/index.html)

@@ -6,6 +6,15 @@
   'use strict';
 
   var I18N = window.I18N;
+  var plugin = window.__opsToolkitPlugin;
+  var nativeWorksheet = plugin?.nativeWorksheet === true;
+  var savedNavigation = plugin?.navigation?.read();
+  var pluginRoute = typeof savedNavigation?.route === 'string' &&
+    /^\/(?:tools(?:\/[^/]{1,240})?|admin|password|login)$/.test(savedNavigation.route) ? savedNavigation.route : '/tools';
+  var pluginResumeRoute = '';
+  if (plugin && ['modules', 'accounts', 'config'].includes(savedNavigation?.adminTab)) {
+    window.__adminTab = savedNavigation.adminTab;
+  }
   var layout = document.documentElement.dataset;
   var basePath = layout.basePath || '';
   var routeBase = layout.routing === 'path' ? basePath : null;
@@ -53,6 +62,16 @@
       loggedOut: '已退出登录',
       forbiddenNotice: '需要管理员权限',
       serviceUnavailable: '登录服务暂不可用：{message}',
+      worksheetAccess: '无法读取此视图的工具目录，请检查明道云视图和工作表权限。',
+      worksheetWrite: '工作表未接受保存，请检查权限并刷新列表核对。',
+      pluginPasswordRules: '密码规则',
+      pluginPolicyHint: '规则保存后，对工具集账号的新建、改密和重置密码生效。',
+      pluginSignOut: '退出工具集后只显示公开工具，明道云保持登录。确定退出？',
+      hapSsoBlocked: '请允许打开明道云授权窗口。',
+      hapSsoFailed: '明道云授权未完成，请重试。',
+      hapBound: '明道云账号已绑定',
+      hapSignIn: '使用明道云账号登录',
+      hapBind: '绑定明道云账号',
       passwordTitle: '修改密码',
       passwordForced: '当前账号需要修改密码后才能继续使用。',
       oldPassword: '旧密码',
@@ -78,7 +97,7 @@
       modeNewWindow: '新窗口打开',
       modeExternal: '外部链接跳转',
       moduleNoUrl: '该模块尚未配置外部链接',
-      iframeHint: '若页面未显示，可在新标签页打开。',
+      iframeHint: '页面空白或拒绝连接时，请用「新标签页」打开。',
       openInNewWindow: '在新窗口打开',
       refreshEmbeddedPage: '刷新当前页',
       openNewTab: '新标签页',
@@ -98,6 +117,13 @@
       moduleName: '模块名称',
       moduleKey: '内置标识',
       moduleVisible: '是否显示',
+      moduleVisibilityHint: '隐藏的工具仅应用管理员可见。',
+      manageIconAttachment: '上传或更换图标',
+      editIconAttachmentRecord: '在记录中管理附件',
+      confirmIconUpload: '确认上传',
+      moduleIconAttachmentHint: '在记录的「模块图标附件」字段上传。已有图片时可替换或删除。',
+      moduleIconAttachmentCreateHint: '保存模块后，在编辑窗口上传附件图标。',
+      moduleIconAttachmentSelected: '附件图标',
       moduleSort: '排序号',
       moduleSortAuto: '自动（预计 {next}）',
       moduleSortHint: '留空时自动排到末尾，也可以手动填写。',
@@ -114,6 +140,10 @@
       iconUploadFormat: '请选择 PNG、JPG、WebP 或 ICO 图片。',
       iconUploadDimensions: '图片宽或高超过 4096 像素，请缩小后再上传。',
       iconUploadFailed: '无法读取这张图片，请换一张再试。',
+      iconAttachmentTicketFailed: '附件上传凭证无效，请在记录中添加附件。',
+      iconAttachmentNetworkFailed: '无法连接附件存储，请重试或在记录中添加附件。',
+      iconAttachmentWriteFailed: '工作表未保存图标，请重试或在记录中添加附件。',
+      iconAttachmentUploadFailed: '图标上传失败，请重试或在记录中添加附件。',
       iconUploading: '图片处理中…',
       iconStorageUnavailable: '当前数据源尚未配置模块图标，模块将使用默认图标。',
       'icon-globe': '网站',
@@ -147,6 +177,8 @@
       moduleShowInNav: '向非管理员显示',
       moduleOpenMode: '打开方式',
       moduleExternalUrl: '外部链接',
+      moduleDocumentationUrl: '规则文档链接',
+      moduleDocumentationHint: '填写后在工具标题旁显示。',
       confirmShowModule: '确认显示',
       confirmHideModule: '确认隐藏',
       confirmShowModuleHint: '普通账号将能看到此模块。内置工具也会向匿名访客开放。',
@@ -255,6 +287,16 @@
       loggedOut: 'Signed out',
       forbiddenNotice: 'Administrator permission required',
       serviceUnavailable: 'Sign-in service is unavailable: {message}',
+      worksheetAccess: 'Unable to read the tool directory. Check your HAP view and worksheet permissions.',
+      worksheetWrite: 'The worksheet did not accept the change. Check your permissions and refresh the list.',
+      pluginPasswordRules: 'Password rules',
+      pluginPolicyHint: 'Saved rules apply when toolkit accounts are created or their passwords are changed or reset.',
+      pluginSignOut: 'Sign out of the toolkit and show only public tools? Your HAP session stays active.',
+      hapSsoBlocked: 'Allow the HAP authorization window to open.',
+      hapSsoFailed: 'HAP authorization was not completed. Try again.',
+      hapBound: 'HAP account linked',
+      hapSignIn: 'Sign in with HAP',
+      hapBind: 'Link HAP account',
       passwordTitle: 'Change password',
       passwordForced: 'You must change your password before continuing.',
       oldPassword: 'Current password',
@@ -280,7 +322,7 @@
       modeNewWindow: 'New window',
       modeExternal: 'Redirect',
       moduleNoUrl: 'This module has no external URL configured',
-      iframeHint: 'If the page stays blank, open it in a new tab.',
+      iframeHint: 'If the page is blank or refuses to connect, select New tab.',
       openInNewWindow: 'Open in new window',
       refreshEmbeddedPage: 'Reload current page',
       openNewTab: 'New tab',
@@ -300,6 +342,13 @@
       moduleName: 'Name',
       moduleKey: 'Built-in key',
       moduleVisible: 'Visible',
+      moduleVisibilityHint: 'Hidden tools are visible to application administrators only.',
+      manageIconAttachment: 'Upload or replace icon',
+      editIconAttachmentRecord: 'Manage attachment in record',
+      confirmIconUpload: 'Confirm upload',
+      moduleIconAttachmentHint: 'Use the Module Icon Attachment field to upload, replace, or remove the image.',
+      moduleIconAttachmentCreateHint: 'Save the module before uploading an icon attachment.',
+      moduleIconAttachmentSelected: 'Attached icon',
       moduleSort: 'Order',
       moduleSortAuto: 'Auto (estimated {next})',
       moduleSortHint: 'Leave blank to place this module last, or enter a number.',
@@ -316,6 +365,10 @@
       iconUploadFormat: 'Choose a PNG, JPG, WebP or ICO image.',
       iconUploadDimensions: 'The image is wider or taller than 4,096 pixels. Resize it and try again.',
       iconUploadFailed: 'This image could not be read. Try another file.',
+      iconAttachmentTicketFailed: 'The upload ticket was invalid. Add the attachment in the record.',
+      iconAttachmentNetworkFailed: 'Could not connect to attachment storage. Retry or add the attachment in the record.',
+      iconAttachmentWriteFailed: 'The worksheet did not save the icon. Retry or add the attachment in the record.',
+      iconAttachmentUploadFailed: 'The icon upload failed. Retry or add the attachment in the record.',
       iconUploading: 'Processing image…',
       iconStorageUnavailable: 'Icon storage is unavailable for this data source. Modules will use their default icons.',
       'icon-globe': 'Website',
@@ -349,6 +402,8 @@
       moduleShowInNav: 'Show to non-admin users',
       moduleOpenMode: 'Open mode',
       moduleExternalUrl: 'External URL',
+      moduleDocumentationUrl: 'Rule documentation URL',
+      moduleDocumentationHint: 'Shown beside the tool title when provided.',
       confirmShowModule: 'Confirm visibility',
       confirmHideModule: 'Confirm hiding',
       confirmShowModuleHint: 'Regular accounts will see this module. Built-in tools will also be available to guests.',
@@ -457,6 +512,16 @@
       loggedOut: 'ログアウトしました',
       forbiddenNotice: '管理者権限が必要です',
       serviceUnavailable: 'ログインサービスを利用できません：{message}',
+      worksheetAccess: 'ツール一覧を読み込めません。HAP ビューとワークシートの権限を確認してください。',
+      worksheetWrite: '変更を保存できませんでした。権限を確認して一覧を更新してください。',
+      pluginPasswordRules: 'パスワードルール',
+      pluginPolicyHint: '保存したルールは、ツールキットのアカウント作成、パスワードの変更と再設定に適用されます。',
+      pluginSignOut: 'ツールキットからログアウトして公開ツールだけを表示しますか？ HAP にはログインしたままです。',
+      hapSsoBlocked: 'HAP の認証ウィンドウを開くことを許可してください。',
+      hapSsoFailed: 'HAP の認証が完了しませんでした。再試行してください。',
+      hapBound: 'HAP アカウントを連携しました',
+      hapSignIn: 'HAP でログイン',
+      hapBind: 'HAP アカウントを連携',
       passwordTitle: 'パスワード変更',
       passwordForced: '続行するにはパスワードを変更してください。',
       oldPassword: '現在のパスワード',
@@ -482,7 +547,7 @@
       modeNewWindow: '新しいタブで開く',
       modeExternal: '移動',
       moduleNoUrl: 'このモジュールには外部 URL が設定されていません',
-      iframeHint: 'ページが表示されない場合は、新しいタブで開いてください。',
+      iframeHint: 'ページが表示されない場合や接続が拒否された場合は、新しいタブで開いてください。',
       openInNewWindow: '新しいタブで開く',
       refreshEmbeddedPage: '現在のページを再読み込み',
       openNewTab: '新しいタブ',
@@ -502,6 +567,13 @@
       moduleName: 'モジュール名',
       moduleKey: '組み込みキー',
       moduleVisible: '表示',
+      moduleVisibilityHint: '非表示のツールはアプリ管理者のみ利用できます。',
+      manageIconAttachment: 'アイコンをアップロード・変更',
+      editIconAttachmentRecord: 'レコードで添付を管理',
+      confirmIconUpload: 'アップロードを確定',
+      moduleIconAttachmentHint: 'レコードのアイコン添付欄から画像をアップロード、変更、削除できます。',
+      moduleIconAttachmentCreateHint: 'アイコンを添付するには、先にモジュールを保存してください。',
+      moduleIconAttachmentSelected: '添付アイコン',
       moduleSort: '並び順',
       moduleSortAuto: '自動（予定：{next}）',
       moduleSortHint: '空欄にすると末尾に追加されます。番号を指定することもできます。',
@@ -518,6 +590,10 @@
       iconUploadFormat: 'PNG、JPG、WebP、ICO の画像を選択してください。',
       iconUploadDimensions: '画像の幅または高さが 4,096 ピクセルを超えています。縮小してから再度お試しください。',
       iconUploadFailed: '画像を読み込めませんでした。別の画像をお試しください。',
+      iconAttachmentTicketFailed: 'アップロード情報が無効です。レコードから添付してください。',
+      iconAttachmentNetworkFailed: '添付先に接続できません。再試行するかレコードから添付してください。',
+      iconAttachmentWriteFailed: 'ワークシートに保存できませんでした。再試行するかレコードから添付してください。',
+      iconAttachmentUploadFailed: 'アイコンをアップロードできませんでした。再試行するかレコードから添付してください。',
       iconUploading: '画像を処理中…',
       iconStorageUnavailable: 'このデータソースにはアイコンの保存先が未設定です。既定のアイコンを使用します。',
       'icon-globe': 'ウェブサイト',
@@ -551,6 +627,8 @@
       moduleShowInNav: '管理者以外にも表示する',
       moduleOpenMode: '開き方',
       moduleExternalUrl: '外部 URL',
+      moduleDocumentationUrl: 'ルール文書の URL',
+      moduleDocumentationHint: '入力するとツールの見出しの横に表示されます。',
       confirmShowModule: '表示する',
       confirmHideModule: '非表示にする',
       confirmShowModuleHint: '一般ユーザーに表示されます。組み込みツールはゲストにも公開されます。',
@@ -665,6 +743,13 @@
   };
 
   function request(path, method, body) {
+    if (plugin) return plugin.request(path, method || 'GET', body).catch(function (error) {
+      var key = error.code === 'worksheet_write_failed' ? 'worksheetWrite'
+        : Object.hasOwn(API_ERROR_KEYS, error.code) ? API_ERROR_KEYS[error.code] : 'worksheetAccess';
+      if (!nativeWorksheet && lang() === 'zh' && error.data?.message) error.message = error.data.message;
+      else error.message = T(error.code === 'plugin_service_unavailable' ? 'unknownError' : key);
+      throw error;
+    });
     var init = {
       method: method || 'GET',
       credentials: 'same-origin',
@@ -738,25 +823,25 @@
       tool: 'encode',
       titleKey: 'navEncode',
       descKey: 'navEncodeDesc',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="9" height="8" rx="2"></rect><text x="7" y="14.1" font-size="5.4" font-family="monospace" fill="currentColor" stroke="none" text-anchor="middle">64</text><path d="M14 12h6"></path><path d="M17.5 9 20.5 12l-3 3"></path></svg>'
+      icon: 'base64-encode'
     },
     'base64-decode': {
       tool: 'decode',
       titleKey: 'navDecode',
       descKey: 'navDecodeDesc',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="12.5" y="8" width="9" height="8" rx="2"></rect><text x="17" y="14.1" font-size="5.4" font-family="monospace" fill="currentColor" stroke="none" text-anchor="middle">64</text><path d="M10 12H4"></path><path d="M6.5 9 3.5 12l3 3"></path></svg>'
+      icon: 'base64-decode'
     },
     'password-generator': {
       tool: 'password',
       titleKey: 'navPassword',
       descKey: 'navPasswordDesc',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"></circle><circle cx="15.5" cy="8.5" r="1.15" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"></circle><circle cx="8.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"></circle><circle cx="15.5" cy="15.5" r="1.15" fill="currentColor" stroke="none"></circle></svg>'
+      icon: 'key-round'
     },
     'prometheus-config': {
       tool: 'prometheus',
       titleKey: 'navPrometheus',
       descKey: 'navPrometheusDesc',
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="M6.8 15h2.7l1.5-3.6 2 6.2 1.3-2.6h2"></path></svg>'
+      icon: 'prometheus'
     }
   };
   var DEFAULT_KEYS = ['base64-encode', 'base64-decode', 'password-generator', 'prometheus-config'];
@@ -785,10 +870,21 @@
 
   function moduleIcon(module) {
     var builtin = builtinModule(module.key);
-    if (window.ModuleIcons?.isCustom(module.icon)) return '<img src="' + module.icon + '" alt="" decoding="async">';
-    return window.ModuleIcons?.svg(module.icon) || (builtin ? builtin.icon : EXTERNAL_ICON);
+    var fallback = window.ModuleIcons?.isCustom(module.icon)
+      ? '<img src="' + module.icon + '" alt="" decoding="async">'
+      : window.ModuleIcons?.svg(module.icon) || window.ModuleIcons?.svg(builtin?.icon) || EXTERNAL_ICON;
+    if (!module.iconAttachmentUrl) return fallback;
+    return '<img src="' + escapeHtml(module.iconAttachmentUrl) + '" alt="" decoding="async" referrerpolicy="no-referrer" data-module-attachment-icon>' +
+      '<span hidden class="module-attachment-fallback">' + fallback + '</span>';
   }
   window.__moduleIcon = moduleIcon;
+  document.addEventListener('error', function (event) {
+    var image = event.target;
+    if (!image?.hasAttribute?.('data-module-attachment-icon')) return;
+    var fallback = image.nextElementSibling;
+    if (fallback) fallback.hidden = false;
+    image.remove();
+  }, true);
 
   function defaultModules(keys) {
     return keys.map(function (key) {
@@ -822,6 +918,21 @@
     return T('modeIframe');
   }
 
+  function normalizeDocumentationUrl(value) {
+    var text = typeof value === 'string' ? value.trim() : '';
+    if (!/^https?:\/\//i.test(text) || text.length > 2000 || !URL.canParse(text)) return '';
+    var url = new URL(text);
+    return url.username || url.password || url.href.length > 2000 ? '' : url.href;
+  }
+
+  function renderDocumentationLink(link, module) {
+    if (!link) return;
+    var url = normalizeDocumentationUrl(module?.documentationUrl);
+    if (url) link.href = url;
+    else link.removeAttribute('href');
+    link.hidden = !url;
+  }
+
   /* ------------------------------ 数据加载 ------------------------------ */
 
   function loadSession() {
@@ -833,6 +944,8 @@
           account: data.account,
           isAdmin: data.isAdmin === true,
           mustChangePassword: data.mustChangePassword === true,
+          hapSso: data.hapSso === true,
+          hapBound: data.hapBound === true,
           initAvailable: data.initAvailable === true,
           serviceAvailable: data.serviceAvailable !== false
         };
@@ -845,6 +958,7 @@
   }
 
   function loadPolicy() {
+    if (nativeWorksheet) return Promise.resolve();
     return api
       .get('/api/auth/policy')
       .then(function (data) {
@@ -869,7 +983,9 @@
           state.modulesUseDefaults = data.usingDefaults === true;
         } else {
           var keys = Array.isArray(data.keys) ? data.keys.filter(function (key) { return DEFAULT_KEYS.includes(key); }) : [];
-          state.publicModules = defaultModules(keys);
+          state.publicModules = Array.isArray(data.modules)
+            ? data.modules.filter(function (item) { return item.visible === true; })
+            : defaultModules(keys);
         }
       })
       .catch(function (err) {
@@ -901,6 +1017,14 @@
   function renderAccount() {
     var host = document.getElementById('accountArea');
     if (!host) return;
+    if (nativeWorksheet && !state.session.loggedIn) {
+      host.replaceChildren();
+      if (plugin.internal) {
+        host.innerHTML = '<button type="button" class="ghost-toggle account-login" id="pluginLoginBtn">' + escapeHtml(T('login')) + '</button>';
+        host.querySelector('button').addEventListener('click', function (event) { changePluginSession(true, event.currentTarget); });
+      }
+      return;
+    }
     if (!state.session.loggedIn) {
       host.innerHTML = '<button type="button" class="ghost-toggle account-login" id="accountLoginBtn">' + escapeHtml(T('login')) + '</button>';
       var loginBtn = host.querySelector('#accountLoginBtn');
@@ -916,8 +1040,8 @@
       '<span class="account-caret" aria-hidden="true">▾</span>' +
       '</button>' +
       '<div class="account-dropdown" id="accountDropdown" hidden>' +
-      (state.session.isAdmin ? '<button type="button" role="menuitem" data-nav="/admin">' + escapeHtml(T('manage')) + '</button>' : '') +
-      '<button type="button" role="menuitem" data-nav="/password">' + escapeHtml(T('changePassword')) + '</button>' +
+      (state.session.isAdmin ? '<button type="button" role="menuitem" data-nav="/admin">' + escapeHtml(T(plugin ? 'tabConfig' : 'manage')) + '</button>' : '') +
+      (nativeWorksheet ? '' : '<button type="button" role="menuitem" data-nav="/password">' + escapeHtml(T('changePassword')) + '</button>') +
       '<button type="button" role="menuitem" id="accountLogout">' + escapeHtml(T('logout')) + '</button>' +
       '</div></div>';
     var trigger = host.querySelector('#accountTrigger');
@@ -939,18 +1063,23 @@
       if (logout) {
         logout.addEventListener('click', function () {
           if (logout.disabled) return;
+          if (nativeWorksheet) {
+            if (window.confirm(T('pluginSignOut'))) changePluginSession(false, logout);
+            return;
+          }
           logout.disabled = true;
           api
             .post('/api/auth/logout', {})
             .then(function () {
-              state.session = { loggedIn: false, initAvailable: false, serviceAvailable: true };
+              if (plugin) window.__clearPluginTools?.();
+              state.session = { loggedIn: false, initAvailable: false, serviceAvailable: true, hapSso: state.session.hapSso };
               state.modules = [];
               state.modulesError = null;
               renderAccount();
               renderNav();
               loadModules();
               toast(T('loggedOut'));
-              redirect('/login');
+              redirect(plugin ? '/tools' : '/login');
             })
             .catch(function (err) {
               toast((err && err.message) || T('unknownError'), 'error');
@@ -958,6 +1087,29 @@
             });
         });
       }
+    }
+  }
+
+  async function changePluginSession(signIn, button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await api.post('/api/auth/' + (signIn ? 'login' : 'logout'), {});
+      if (!signIn) window.__clearPluginTools?.();
+      state.modules = [];
+      state.modulesUseDefaults = false;
+      state.publicModules = [];
+      document.getElementById('extBody')?.replaceChildren();
+      await loadSession();
+      setRoute('/tools', true);
+      await loadModules();
+      renderAccount();
+      applyRoute();
+      if (!signIn) toast(T('loggedOut'));
+    } catch (error) {
+      toast(error.message || T('unknownError'), 'error');
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -985,7 +1137,12 @@
     var sidebar = document.getElementById('toolNav');
     var search = document.getElementById('navSearch');
     var query = search.value.trim().toLowerCase();
-    var list = visibleModules().map(function (module) {
+    var modules = visibleModules();
+    document.querySelectorAll('[data-tool-documentation]').forEach(function (link) {
+      var key = TOOL_TO_KEY[link.dataset.toolDocumentation];
+      renderDocumentationLink(link, modules.find(function (module) { return module.key === key; }));
+    });
+    var list = modules.map(function (module) {
       var builtin = builtinModule(module.key);
       var tool = builtin ? builtin.tool : 'external';
       var title = builtin ? I18N.translate(lang(), builtin.titleKey) : module.name || T('externalModule');
@@ -1043,7 +1200,7 @@
     var banner = document.getElementById('siteBanner');
     var onTools = parseRoute().name === 'tools';
     var showInit = modulesUninitialized() && onTools;
-    var showError = !!state.modulesError && onTools;
+    var showError = !!state.modulesError && onTools && (!plugin || visibleModules().length);
     if (!showInit && !showError) {
       if (banner) banner.hidden = true;
       return;
@@ -1106,7 +1263,7 @@
   /* ------------------------------ 路由 ------------------------------ */
 
   function parseRoute() {
-    var parts = I18N.routePath(location.href, routeBase).split('/').filter(Boolean);
+    var parts = (plugin ? pluginRoute : I18N.routePath(location.href, routeBase)).split('/').filter(Boolean);
     if (parts.length === 0) return { name: 'tools', key: '' };
     if (parts[0] === 'login') return { name: 'login' };
     if (parts[0] === 'password') return { name: 'password' };
@@ -1118,13 +1275,29 @@
   }
 
   function setRoute(path, replace) {
+    if (plugin) {
+      pluginRoute = path;
+      plugin.navigation?.save({ route: path, adminTab: window.__adminTab });
+      return;
+    }
     var url = I18N.localizedUrl(location.href, undefined, path, routeBase);
     if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](history.state, '', url);
   }
 
   function redirect(path) {
+    pluginResumeRoute = '';
     setRoute(path);
     applyRoute();
+  }
+
+  function requirePluginLogin(route) {
+    pluginResumeRoute = route;
+    pluginRoute = '/login';
+    applyRoute();
+  }
+
+  function redirectAfterLogin() {
+    redirect(state.session.mustChangePassword ? '/password' : pluginResumeRoute || '/tools/encode');
   }
 
   function showAuthPanel(name) {
@@ -1156,19 +1329,25 @@
       setup.hidden = true;
       setup.replaceChildren();
     }
-    if (I18N.routePath(location.href, routeBase) === '/setup') setRoute('/login', true);
+    if (!plugin && I18N.routePath(location.href, routeBase) === '/setup') setRoute('/login', true);
     var route = parseRoute();
+    if (nativeWorksheet && route.name === 'password') {
+      redirect('/tools');
+      return;
+    }
     if (route.name !== 'admin') {
       document.querySelectorAll('.module-dialog[open]').forEach(function (dialog) { dialog.close(); });
     }
     var forcePassword = state.session.loggedIn && state.session.mustChangePassword;
 
     if (route.name === 'admin' && !(state.session.loggedIn && state.session.isAdmin)) {
+      if (plugin && !state.session.loggedIn) return requirePluginLogin(pluginRoute);
       if (state.session.loggedIn) toast(T('forbiddenNotice'), 'error');
       redirect(state.session.loggedIn ? '/tools/encode' : '/login');
       return;
     }
     if (route.name === 'password' && !state.session.loggedIn) {
+      if (plugin) return requirePluginLogin(pluginRoute);
       redirect('/login');
       return;
     }
@@ -1228,8 +1407,9 @@
       var emptyTitle = document.getElementById('emptyTitle');
       var emptyDesc = document.getElementById('emptyDesc');
       var emptyAdminBtn = document.getElementById('emptyAdminBtn');
-      if (emptyTitle) emptyTitle.textContent = T('noVisibleModules');
-      if (emptyDesc) emptyDesc.textContent = state.session.isAdmin ? T('noVisibleModulesAdmin') : T('loginHint');
+      var error = plugin && state.modulesError;
+      if (emptyTitle) emptyTitle.textContent = T(error ? 'loadFailed' : 'noVisibleModules');
+      if (emptyDesc) emptyDesc.textContent = error ? error.message : state.session.isAdmin ? T('noVisibleModulesAdmin') : T('loginHint');
       if (emptyAdminBtn) {
         emptyAdminBtn.hidden = !state.session.isAdmin;
         emptyAdminBtn.onclick = function () { redirect('/admin'); };
@@ -1264,6 +1444,10 @@
   };
 
   window.__afterAppStart = function () {
+    if (plugin) {
+      applyRoute();
+      return;
+    }
     if (!state.bound) {
       state.bound = true;
       window.addEventListener('popstate', applyRoute);
@@ -1300,11 +1484,11 @@
       if (module) {
         state.activeExternalRow = row;
         state.activeTool = 'external';
-        if (module.openMode === 'external' && module.externalUrl) {
+        if (!plugin && module.openMode === 'external' && module.externalUrl) {
           window.location.href = module.externalUrl;
           return;
         }
-        showExternal(module);
+        showExternal(plugin && module.openMode === 'external' ? { ...module, openMode: 'newWindow' } : module);
         if (module.openMode === 'newWindow' && module.externalUrl) {
           window.open(module.externalUrl, '_blank', 'noopener,noreferrer');
         }
@@ -1326,10 +1510,12 @@
     var desc = document.getElementById('extDesc');
     var open = document.getElementById('extOpen');
     var refresh = document.getElementById('extRefresh');
+    var hint = document.getElementById('extEmbedHint');
     var body = document.getElementById('extBody');
-    if (!title || !desc || !open || !refresh || !body) return;
+    if (!title || !desc || !open || !refresh || !hint || !body) return;
     var embedded = module.openMode === 'iframe' && Boolean(module.externalUrl);
     title.textContent = module.name || T('externalModule');
+    renderDocumentationLink(document.getElementById('extDocumentation'), module);
     desc.textContent = moduleModeLabel(module) + (module.externalUrl ? ' · ' + module.externalUrl : '');
     desc.title = desc.textContent;
     document.getElementById('extOpenLabel').textContent = T('openNewTab');
@@ -1339,6 +1525,8 @@
     refresh.title = T('refreshEmbeddedPage');
     refresh.hidden = true;
     refresh.onclick = null;
+    hint.hidden = true;
+    hint.textContent = T('iframeHint');
     if (module.externalUrl) {
       open.hidden = false;
       open.href = module.externalUrl;
@@ -1362,6 +1550,7 @@
       function syncFrameActions() {
         var doc = frame.contentDocument;
         refresh.hidden = !doc || !/^https?:\/\//.test(doc.URL);
+        hint.hidden = !refresh.hidden;
         open.title = T(refresh.hidden ? 'openModuleEntryHint' : 'iframeHint');
       }
       frame.onload = syncFrameActions;
@@ -1404,21 +1593,22 @@
       '<form id="siteLoginForm" novalidate>' +
       '<div class="field"><label class="field-label" for="siteAccount">' + escapeHtml(T('accountLabel')) + '</label>' +
       '<input type="text" id="siteAccount" autocomplete="username" maxlength="64" required></div>' +
-      '<div class="field"><label class="field-label" for="sitePassword">' + escapeHtml(T('passwordLabel')) + '</label>' +
-      '<input type="password" id="sitePassword" autocomplete="current-password" required></div>' +
-      '<label class="check"><input type="checkbox" id="siteRemember"> <span>' + escapeHtml(T('remember')) + '</span></label>' +
+      setupPasswordField('sitePassword', 'passwordLabel', 'current-password') +
+      (plugin ? '' : '<label class="check"><input type="checkbox" id="siteRemember"> <span>' + escapeHtml(T('remember')) + '</span></label>') +
       '<p class="field-msg" id="siteLoginError" role="alert"></p>' +
-      '<button type="submit" class="btn btn-primary btn-block" id="siteLoginSubmit">' + escapeHtml(T('loginBtn')) + '</button>' +
+      '<button type="submit" class="btn btn-primary btn-block" id="siteLoginSubmit"' + (unavailable ? ' disabled' : '') + '>' + escapeHtml(T('loginBtn')) + '</button>' +
+      (plugin && state.session.hapSso ? '<button type="button" class="btn btn-ghost btn-block" id="hapSignIn">' + escapeHtml(T('hapSignIn')) + '</button>' : '') +
       '<button type="button" class="btn btn-ghost btn-block" id="siteBackTools">' + escapeHtml(T('backToTools')) + '</button>' +
       '</form></div></div>';
 
     var form = host.querySelector('#siteLoginForm');
+    setupPasswordVisibility(form);
     var error = host.querySelector('#siteLoginError');
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       var account = host.querySelector('#siteAccount').value.trim();
       var password = host.querySelector('#sitePassword').value;
-      var remember = host.querySelector('#siteRemember').checked;
+      var remember = host.querySelector('#siteRemember')?.checked === true;
       if (!account || !password) {
         error.textContent = T('loginMissingCredentials');
         return;
@@ -1433,12 +1623,13 @@
           return loadSession();
         })
         .then(function () {
+          if (!state.session.loggedIn) throw state.sessionError || new Error(T('sessionExpired'));
           return loadModules();
         })
         .then(function () {
           renderAccount();
           renderNav();
-          redirect(state.session.mustChangePassword ? '/password' : '/tools/encode');
+          redirectAfterLogin();
         })
         .catch(function (err) {
           if (err.code === 'account_disabled') error.textContent = T('loginAccountDisabled');
@@ -1448,14 +1639,49 @@
           submit.textContent = T('loginBtn');
         });
     });
+    host.querySelector('#hapSignIn')?.addEventListener('click', function (event) { finishHapAuthorization('login', event.currentTarget); });
     var back = host.querySelector('#siteBackTools');
     if (back) back.addEventListener('click', function () { redirect('/tools/encode'); });
   }
 
-  function setupPasswordField(id, labelKey) {
+  async function finishHapAuthorization(action, button) {
+    button.disabled = true;
+    try {
+      await plugin.authorize(action);
+      await loadSession();
+      if (!state.session.loggedIn) throw state.sessionError || new Error(T('hapSsoFailed'));
+      await loadModules();
+      renderAccount();
+      if (action === 'bind') { toast(T('hapBound')); applyRoute(); }
+      else redirectAfterLogin();
+    } catch (error) {
+      toast(error.code === 'popup_blocked' ? T('hapSsoBlocked') : error.data?.message || T('hapSsoFailed'), 'error');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function setupPasswordVisibility(root) {
+    root.querySelectorAll('.password-reveal').forEach(function (button) {
+      var input = button.previousElementSibling;
+      function syncTitle() {
+        button.title = T(input.type === 'text' ? 'hideSetupPassword' : 'showSetupPassword', { field: button.dataset.label });
+        button.setAttribute('aria-label', button.title);
+      }
+      syncTitle();
+      button.addEventListener('click', function () {
+        var reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        button.setAttribute('aria-pressed', String(reveal));
+        syncTitle();
+      });
+    });
+  }
+
+  function setupPasswordField(id, labelKey, autocomplete) {
     var label = T(labelKey);
     return '<div class="field"><label class="field-label" for="' + id + '">' + escapeHtml(label) + '</label>' +
-      '<div class="password-reveal-field"><input type="password" id="' + id + '" autocomplete="new-password" required>' +
+      '<div class="password-reveal-field"><input type="password" id="' + id + '" autocomplete="' + (autocomplete || 'new-password') + '" required>' +
       '<button type="button" class="password-reveal" aria-controls="' + id + '" aria-pressed="false" data-label="' + escapeHtml(label) +
       '" aria-label="' + escapeHtml(T('showSetupPassword', { field: label })) + '">' +
       '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' +
@@ -1487,19 +1713,7 @@
     var progress = host.querySelector('#setupProgress');
     var status = host.querySelector('#setupStatus');
     var countdown = host.querySelector('#setupCountdown');
-    form.querySelectorAll('.password-reveal').forEach(function (button) {
-      var input = button.previousElementSibling;
-      function syncTitle() {
-        button.title = T(input.type === 'text' ? 'hideSetupPassword' : 'showSetupPassword', { field: button.dataset.label });
-      }
-      syncTitle();
-      button.addEventListener('click', function () {
-        var reveal = input.type === 'password';
-        input.type = reveal ? 'text' : 'password';
-        button.setAttribute('aria-pressed', String(reveal));
-        syncTitle();
-      });
-    });
+    setupPasswordVisibility(form);
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (submit.disabled) return;
@@ -1597,14 +1811,20 @@
       '<span class="local-badge">' + escapeHtml(T('policyRules') + '：' + policyText()) + '</span></div>' +
       '<div class="auth-layout"><div class="tool-card auth-card">' +
       '<form id="sitePasswordForm" novalidate>' +
-      '<div class="field"><label class="field-label" for="pwOld">' + escapeHtml(T('oldPassword')) + '</label><input type="password" id="pwOld" autocomplete="current-password" required></div>' +
-      '<div class="field"><label class="field-label" for="pwNew">' + escapeHtml(T('newPassword')) + '</label><input type="password" id="pwNew" autocomplete="new-password" required></div>' +
-      '<div class="field"><label class="field-label" for="pwConfirm">' + escapeHtml(T('confirmPassword')) + '</label><input type="password" id="pwConfirm" autocomplete="new-password" required></div>' +
+      setupPasswordField('pwOld', 'oldPassword', 'current-password') +
+      setupPasswordField('pwNew', 'newPassword') +
+      setupPasswordField('pwConfirm', 'confirmPassword') +
       '<p class="hint" id="pwLive"></p>' +
       '<p class="field-msg" id="pwError" role="alert"></p>' +
       '<button type="submit" class="btn btn-primary btn-block">' + escapeHtml(T('save')) + '</button>' +
       (forced ? '' : '<button type="button" class="btn btn-ghost btn-block" id="pwBack">' + escapeHtml(T('backToTools')) + '</button>') +
-      '</form></div></div>';
+      '</form>' +
+      (!forced && state.session.hapSso ? '<div class="btn-row">' +
+        (state.session.hapBound ? '<p class="hint">' + escapeHtml(T('hapBound')) + '</p>' :
+          '<button type="button" class="btn btn-secondary btn-small" id="hapBind">' + escapeHtml(T('hapBind')) + '</button>') +
+        '</div>' : '') + '</div></div>';
+    setupPasswordVisibility(host);
+    host.querySelector('#hapBind')?.addEventListener('click', function (event) { finishHapAuthorization('bind', event.currentTarget); });
 
     var newInput = host.querySelector('#pwNew');
     var live = host.querySelector('#pwLive');
@@ -1616,7 +1836,7 @@
       }
       var policy = currentPolicy();
       var problems = [];
-      if (value.length < policy.minLength) problems.push(T('lengthRule', { min: policy.minLength, max: policy.maxLength }));
+      if (value.length < policy.minLength || value.length > policy.maxLength) problems.push(T('lengthRule', { min: policy.minLength, max: policy.maxLength }));
       if (policy.requireLetter && !/[A-Za-z]/.test(value)) problems.push(T('ruleLetter'));
       if (policy.requireDigit && !/[0-9]/.test(value)) problems.push(T('ruleDigit'));
       if (policy.requireSymbol && !/[^A-Za-z0-9]/.test(value)) problems.push(T('ruleSymbol'));
@@ -1668,7 +1888,15 @@
       return;
     }
     window.__renderAdmin(host, {
+      pluginMode: Boolean(plugin),
+      worksheetMode: nativeWorksheet,
+      openModuleAttachments: plugin?.openModuleAttachments,
+      uploadModuleIcon: plugin?.uploadModuleIcon,
+      onTabChange: function () {
+        plugin?.navigation?.save({ route: pluginRoute, adminTab: window.__adminTab });
+      },
       isBuiltin: function (key) { return Boolean(builtinModule(key)); },
+      normalizeDocumentationUrl: normalizeDocumentationUrl,
       onSessionExpired: function () {
         state.session = { loggedIn: false, initAvailable: false, serviceAvailable: true };
         toast(T('sessionExpired'), 'error');

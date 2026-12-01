@@ -10,5 +10,29 @@ services:
     volumes:
       - ops-toolkit-data:/data
 
+  ops-toolkit-auth:
+    profiles: ["plugin-auth"]
+    build: .
+    restart: unless-stopped
+    command: ["node", "scripts/serve-plugin-auth.cjs"]
+    environment:
+      OPS_TOOLKIT_AUTH_BIND: "0.0.0.0"
+      OPS_TOOLKIT_AUTH_PORT: "8788"
+      OPS_TOOLKIT_PLUGIN_ORIGIN: "${OPS_TOOLKIT_PLUGIN_ORIGIN:-}"
+      HAP_API_BASE_URL: "${HAP_API_BASE_URL:-}"
+      HAP_CONNECTIONS: "${HAP_CONNECTIONS:-}"
+      SESSION_SIGNING_KEY: "${SESSION_SIGNING_KEY:-}"
+      HAP_MODULE_ICON_FIELD_ID: "${HAP_MODULE_ICON_FIELD_ID:-}"
+      OPS_HAP_BINDING_FIELD: "${OPS_HAP_BINDING_FIELD:-}"
+      OPS_HAP_OAUTH_CLIENT_ID: "${OPS_HAP_OAUTH_CLIENT_ID:-}"
+      OPS_HAP_OAUTH_SECRET: "${OPS_HAP_OAUTH_SECRET:-}"
+      OPS_HAP_OAUTH_AUTHORIZE_URL: "${OPS_HAP_OAUTH_AUTHORIZE_URL:-}"
+      OPS_HAP_OAUTH_TOKEN_URL: "${OPS_HAP_OAUTH_TOKEN_URL:-}"
+      OPS_HAP_OAUTH_REDIRECT_URL: "${OPS_HAP_OAUTH_REDIRECT_URL:-}"
+      OPS_HAP_OAUTH_USER_URL: "${OPS_HAP_OAUTH_USER_URL:-}"
+      OPS_HAP_OAUTH_SCOPE: "${OPS_HAP_OAUTH_SCOPE:-}"
+    ports:
+      - "127.0.0.1:${OPS_TOOLKIT_AUTH_HOST_PORT:-8788}:8788"
+
 volumes:
   ops-toolkit-data:

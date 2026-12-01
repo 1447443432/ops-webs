@@ -13,7 +13,23 @@ const COOKIE = 'mgt_session';
 const MAX_BODY = 64 * 1024;
 const MAX_ROWS = 4000;
 
-const F = Object.freeze({
+const currentWorksheet = require('./worksheet-scope.cjs')[ALIAS]?.worksheetId === '6b0956e6c6718e4e9eb1d585';
+const F = Object.freeze(currentWorksheet ? {
+  name: '6b0956e69d68901ba4a192db',
+  key: '6b0957bdc6718e4e9eb1d77e',
+  visible: '6b0957bdc6718e4e9eb1d77f',
+  sort: '6b0956e69d68901ba4a192e0',
+  openMode: '6b0957bdc6718e4e9eb1d780',
+  externalUrl: '6b0956e69d68901ba4a192de',
+  recordType: '6b0957bdc6718e4e9eb1d77d',
+  account: '6b0957bdc6718e4e9eb1d782',
+  passwordHash: '6b0956e69d68901ba4a192e3',
+  passwordSalt: '6b0956e69d68901ba4a192e4',
+  enabled: '6b0956e69d68901ba4a192e1',
+  isAdmin: '6b0956e69d68901ba4a192e2',
+  mustChangePassword: '6b0957bdc6718e4e9eb1d783',
+  policy: '6b0957bdc6718e4e9eb1d784'
+} : {
   name: '6b07dd5b9c1bf5966b8055b0',
   key: '6b07dd5b9c1bf5966b8055b1',
   visible: '6b07dd5b9c1bf5966b8055b3',
@@ -31,7 +47,11 @@ const F = Object.freeze({
   policy: '6b07ef5b9a405a48c08962e3'
 });
 
-const OPT = Object.freeze({
+const OPT = Object.freeze(currentWorksheet ? {
+  type: { module: 'module_config', account: 'site_account', config: 'system_config' },
+  visible: { show: 'show', hide: 'hide' },
+  openMode: { iframe: 'embed', newWindow: 'new_window', external: 'external_link' }
+} : {
   type: Object.freeze({
     module: '6d82653e-6b92-4aaf-8575-58303fc83411',
     account: '1a00b558-45db-4b12-a9b2-f2cf8ae7b901',
@@ -65,6 +85,7 @@ let cachedSessionKey = null;
 
 // The function bundle gets its own copy from npm run prepare:hap.
 function packagedModuleIcons() {
+  if (process.env.OPS_TOOLKIT_WORKSHEET_MODE === 'current') return require('../../frontend/module-icons.js');
   try {
     return require('./module-icons.cjs');
   } catch (err) {
@@ -361,7 +382,8 @@ function accountOfEntry(entry) {
 }
 
 async function currentAccount(req) {
-  const token = parseCookie(req.headers && req.headers.cookie, COOKIE);
+  const token = req.toolkitEmbed ? /^Bearer ([A-Za-z0-9_.-]{1,4096})$/.exec(req.headers.authorization || '')?.[1]
+    : parseCookie(req.headers && req.headers.cookie, COOKIE);
   if (!token) return null;
   let key;
   try {
@@ -371,10 +393,20 @@ async function currentAccount(req) {
     throw err;
   }
   const payload = verifyToken(token, key);
-  if (!payload) return null;
+  if (!payload || (req.toolkitEmbed ? payload.aud !== req.headers.origin : payload.aud !== undefined)) return null;
   const rows = await readAllRows();
-  const account = rows.map(accountOfEntry).filter(Boolean).find((a) => a.enabled && sameAccount(a.account, payload.a));
-  return account || null;
+  for (const entry of rows) {
+    const account = accountOfEntry(entry);
+    if (!account?.enabled || !sameAccount(account.account, payload.a)) continue;
+    if (req.toolkitEmbed) {
+      const stamp = crypto.createHmac('sha256', key)
+        .update(JSON.stringify([entry.rowId, entry.row[F.passwordHash], entry.row[F.passwordSalt], entry.row[F.policy] || ''])).digest('base64url');
+      if (payload.v !== stamp) continue;
+      account.mustChangePassword = boolOf(entry.row[F.mustChangePassword]);
+    }
+    return account;
+  }
+  return null;
 }
 
 async function requireAdmin(req, res) {
@@ -387,6 +419,10 @@ async function requireAdmin(req, res) {
     send(res, 403, { code: 'forbidden', message: '需要管理员权限' });
     return null;
   }
+  if (account.mustChangePassword) {
+    send(res, 403, { code: 'password_change_required', message: '请先修改密码' });
+    return null;
+  }
   return account;
 }
 
@@ -396,7 +432,7 @@ function moduleIconField() {
   if (hapImpl) return hapImpl.moduleIcons ? 'moduleIcon' : '';
   const fieldId = process.env.HAP_MODULE_ICON_FIELD_ID?.trim();
   if (!fieldId || Object.values(F).includes(fieldId)) return '';
-  const scope = require('./mingo_hap_scope.json')[ALIAS];
+  const scope = require('./worksheet-scope.cjs')[ALIAS];
   return scope?.fieldIds?.includes(fieldId) && packagedModuleIcons() ? fieldId : '';
 }
 
@@ -525,7 +561,7 @@ async function readBody(req) {
 async function handlePublicModules(req, res) {
   const modules = sortModules(modulesOf(await readAllRows()));
   const builtins = BUILTIN_MODULES.map((module) => module.key);
-  const keys = modules.length === 0 ? builtins : modules
+  const keys = modules.length === 0 && !req.toolkitEmbed ? builtins : modules
     .filter((module) => module.visible && builtins.includes(module.key))
     .map((module) => module.key);
   return send(res, 200, { keys });
@@ -539,7 +575,7 @@ async function handleListModules(req, res) {
   const rows = await readAllRows();
   const modules = sortModules(modulesOf(rows));
   return send(res, 200, {
-    modules: account.isAdmin ? modules : modules.filter((module) => module.visible),
+    modules: account.isAdmin && !account.mustChangePassword ? modules : modules.filter((module) => module.visible),
     ...(modules.length === 0 ? { usingDefaults: true } : {}),
     ...(moduleIconField() && account.isAdmin ? { supportsModuleIcons: true } : {})
   });
@@ -784,6 +820,22 @@ async function handler(req, res) {
     const sub = subPathOf(req.url);
     if (!sub) return send(res, 404, { code: 'not_found', message: '接口不存在' });
     const method = String(req.method || 'GET').toUpperCase();
+    const origin = process.env.OPS_TOOLKIT_PLUGIN_ORIGIN;
+    const preflight = method === 'OPTIONS' && req.headers['access-control-request-headers']?.toLowerCase().split(/,\s*/).includes('x-ops-toolkit');
+    if (preflight || req.headers['x-ops-toolkit'] === 'plugin-v1') {
+      if (!origin?.startsWith('https://') || req.headers.origin !== origin) {
+        return send(res, 403, { code: 'forbidden', message: '插件请求不被允许' });
+      }
+      req.toolkitEmbed = true;
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      if (preflight) {
+        const allowed = ROUTES.filter((item) => item[1] === sub).map((item) => item[0]);
+        if (!allowed.length) return send(res, 404, { code: 'not_found', message: '接口不存在' });
+        res.writeHead(204, { 'Access-Control-Allow-Methods': allowed.join(', '), 'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Ops-Toolkit' });
+        return res.end();
+      }
+    }
     const route = ROUTES.find((item) => item[0] === method && item[1] === sub);
     if (!route) {
       const allowed = ROUTES.filter((item) => item[1] === sub).map((item) => item[0]);

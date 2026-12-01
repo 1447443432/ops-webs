@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "node scripts/dev.cjs",
     "start": "node dev-server.cjs",
+    "start:plugin-auth": "node scripts/serve-plugin-auth.cjs",
     "prepare:hap": "node scripts/prepare-hap.cjs",
-    "test": "node --test tests/local.test.cjs"
+    "test": "node --test tests/local.test.cjs tests/plugin-worksheet.test.cjs tests/plugin-auth.test.cjs"
   }
 }

@@ -27,26 +27,46 @@
   }
 
   function isBase64Like(raw) {
+    // 用于识别环境变量的包装格式，实际解码前还会校验末尾和填充。
     var value = String(raw == null ? '' : raw).trim().replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
     if (!value) return false;
     if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return false;
     return value.length % 4 !== 1;
   }
 
-  function decodeBase64ToText(raw) {
-    if (typeof raw !== 'string' || raw.trim() === '') {
-      return { ok: false, code: 'err.b64Empty' };
-    }
+  var BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+  function prepareBase64(raw) {
+    if (typeof raw !== 'string') return { ok: false, code: 'err.b64Empty' };
     var value = raw.trim().replace(/^data:[^,]*,/i, '').replace(/\s+/g, '');
-    value = value.replace(/-/g, '+').replace(/_/g, '/');
     if (!value) return { ok: false, code: 'err.b64Empty' };
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
+    if (/[^A-Za-z0-9+/_=-]/.test(value)) {
       return { ok: false, code: 'err.b64InvalidChars' };
     }
-    if (value.length % 4 === 1) {
+    if (/[+/]/.test(value) && /[-_]/.test(value)) {
+      return { ok: false, code: 'err.b64InvalidFormat' };
+    }
+    var parts = /^([A-Za-z0-9+/]+)(={0,2})$/.exec(value.replace(/-/g, '+').replace(/_/g, '/'));
+    if (!parts) return { ok: false, code: 'err.b64InvalidFormat' };
+    var symbols = parts[1];
+    var remainder = symbols.length % 4;
+    if (remainder === 1) {
       return { ok: false, code: 'err.b64InvalidLength' };
     }
-    while (value.length % 4) value += '=';
+    var padding = (4 - remainder) % 4;
+    if (parts[2] && parts[2].length !== padding) {
+      return { ok: false, code: 'err.b64InvalidFormat' };
+    }
+    if (padding) {
+      // 末尾只编码了一个或两个字节时，最后一个符号的未用低位必须为零。
+      var last = BASE64_ALPHABET.indexOf(symbols[symbols.length - 1]);
+      var unusedBits = padding === 2 ? 15 : 3;
+      if ((last & unusedBits) !== 0) return { ok: false, code: 'err.b64InvalidFormat' };
+    }
+    return { ok: true, value: symbols + '='.repeat(padding) };
+  }
+
+  function decodePreparedBase64(value) {
 
     var bin;
     try {
@@ -62,6 +82,44 @@
     } catch (err) {
       return { ok: false, code: 'err.b64NotUtf8' };
     }
+  }
+
+  function decodeBase64ToText(raw) {
+    var prepared = prepareBase64(raw);
+    return prepared.ok ? decodePreparedBase64(prepared.value) : prepared;
+  }
+
+  function formatJsonContent(text) {
+    if (!/^[ \t\r\n]*[\[{]/.test(text)) return text;
+    try {
+      JSON.parse(text);
+    } catch (_) {
+      return text;
+    }
+
+    // 只调整空白，保留大整数的精度、字段顺序和字符串转义。
+    var depth = 0;
+    function newLine() {
+      return '\n' + '  '.repeat(depth);
+    }
+
+    return text.replace(/"(?:[^"\\]|\\.)*"|\{\s*\}|\[\s*\]|[{}\[\],:]|[ \t\r\n]+/g, function (token) {
+      switch (token[0]) {
+        case '"': return token;
+        case '{':
+        case '[':
+          if (token.length > 1) return token[0] + token[token.length - 1];
+          depth++;
+          return token + newLine();
+        case '}':
+        case ']':
+          depth--;
+          return newLine() + token;
+        case ',': return token + newLine();
+        case ':': return ': ';
+        default: return '';
+      }
+    });
   }
 
   /* ------------------------------------------------------------------ *
@@ -125,12 +183,13 @@
     var index = value.indexOf(':');
     if (index !== -1) {
       if (index !== value.lastIndexOf(':')) return { ok: false, code: 'err.b64CombinedInvalid' };
-      var left = value.slice(0, index).trim();
-      var right = value.slice(index + 1).trim();
-      if (!left || !right) return { ok: false, code: 'err.b64CombinedInvalid' };
-      var pathDecoded = decodeBase64ToText(left);
-      var contentDecoded = decodeBase64ToText(right);
-      if (!pathDecoded.ok || !contentDecoded.ok) return { ok: false, code: 'err.b64CombinedInvalid' };
+      var left = prepareBase64(value.slice(0, index));
+      var right = prepareBase64(value.slice(index + 1));
+      if (!left.ok || !right.ok) return { ok: false, code: 'err.b64CombinedInvalid' };
+      var pathDecoded = decodePreparedBase64(left.value);
+      if (!pathDecoded.ok) return pathDecoded;
+      var contentDecoded = decodePreparedBase64(right.value);
+      if (!contentDecoded.ok) return contentDecoded;
       return { ok: true, path: pathDecoded.text.trim(), body: contentDecoded.text, combined: true };
     }
 
@@ -513,6 +572,7 @@
   return {
     encodeUtf8Base64: encodeUtf8Base64,
     decodeBase64ToText: decodeBase64ToText,
+    formatJsonContent: formatJsonContent,
     envNamePrefix: ENV_NAME_PREFIX,
     buildMountValue: buildMountValue,
     formatMountEntry: formatMountEntry,

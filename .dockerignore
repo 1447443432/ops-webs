@@ -4,9 +4,15 @@
 !frontend/**
 !functions/
 !functions/auth/
-!functions/auth/app.js
+!functions/auth/*.js
+!functions/auth/*.cjs
+!functions/auth/*scope.json
 !functions/site/
-!functions/site/app.js
+!functions/site/*.js
+!functions/site/*.cjs
+!functions/site/*scope.json
+!scripts/
+!scripts/serve-plugin-auth.cjs
 !archive/
 !archive/platform/
 !archive/platform/**

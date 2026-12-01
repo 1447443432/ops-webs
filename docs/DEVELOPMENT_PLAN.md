@@ -1,10 +1,10 @@
-# 运维工具集（站点账号版）开发方案
+# 运维工具集独立站点开发方案
 
-本文用于开发交接，记录已采用的实现方案。业务范围以平台注入的已确认需求（`requirementVersion=1`）和 HAP 字段元数据为准。交接状态、历史问题和发布流程见[实施记录](IMPLEMENTATION_LOG.md)。
+本文记录 SQLite 自托管和原 HAP Compute 站点的账号与接口实现。明道云自定义视图采用 HAP 应用身份和角色，其结构见 [插件设计](HAP_VIEW_PLUGIN_DESIGN.md)。交接状态、历史问题和发布流程见 [实施记录](IMPLEMENTATION_LOG.md)。
 
 ## 本地 SQLite 调试版
 
-在项目根目录使用 Node.js 22.13 或更新版本启动。项目无须安装第三方依赖。
+在项目根目录使用 Node.js 22.13 或更新版本启动。独立站点使用 Node.js 自带的 SQLite。
 
 ```powershell
 npm run dev

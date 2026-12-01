@@ -41,10 +41,11 @@
 
   window.__renderAdmin = function (host, ctx) {
     var view = {
-      tab: window.__adminTab || 'modules',
+      tab: ctx.worksheetMode ? 'modules' : window.__adminTab || 'modules',
       modules: undefined,
       modulesError: null,
       supportsModuleIcons: false,
+      supportsModuleDocumentation: false,
       accounts: undefined,
       accountsError: null,
       policy: undefined,
@@ -77,18 +78,19 @@
 
     function frame() {
       root.innerHTML =
-        '<div class="panel-head"><div><h2>' + escapeHtml(T('adminTitle')) + '</h2></div></div>' +
-        '<div class="tabs" role="tablist">' +
-        [['modules', 'tabModules'], ['accounts', 'tabAccounts'], ['config', 'tabConfig']].map(function (pair) {
+        '<div class="panel-head"><div><h2>' + escapeHtml(T(ctx.pluginMode ? 'tabConfig' : 'adminTitle')) + '</h2></div></div>' +
+        (ctx.worksheetMode ? '' : '<div class="tabs" role="tablist">' +
+        [['modules', 'tabModules'], ['accounts', 'tabAccounts'], ['config', ctx.pluginMode ? 'pluginPasswordRules' : 'tabConfig']].map(function (pair) {
           var active = view.tab === pair[0];
           return '<button type="button" role="tab" class="tab' + (active ? ' is-active' : '') + '" aria-selected="' +
             (active ? 'true' : 'false') + '" data-tab="' + pair[0] + '">' + escapeHtml(T(pair[1])) + '</button>';
         }).join('') +
-        '</div><div id="adminTabBody" class="admin-body"></div>';
+        '</div>') + '<div id="adminTabBody" class="admin-body' + (ctx.worksheetMode ? ' admin-modules-only' : '') + '"></div>';
       root.querySelectorAll('[data-tab]').forEach(function (button) {
         button.addEventListener('click', function () {
           view.tab = button.getAttribute('data-tab');
           window.__adminTab = view.tab;
+          ctx.onTabChange?.();
           frame();
         });
       });
@@ -114,6 +116,7 @@
           .then(function (data) {
             view.modules = Array.isArray(data.modules) ? data.modules : [];
             view.supportsModuleIcons = data.supportsModuleIcons === true && Boolean(window.ModuleIcons);
+            view.supportsModuleDocumentation = data.supportsModuleDocumentation === true;
           })
           .catch(function (err) {
             view.modulesError = err;
@@ -209,12 +212,15 @@
 
       target.innerHTML =
         noticeHtml('modules') +
+        (ctx.worksheetMode ? '<div class="module-admin-heading"><div><h3>' + escapeHtml(T('tabModules')) +
+          '</h3><p>' + escapeHtml(T('moduleVisibilityHint')) + '</p></div>' : '') +
         '<div class="admin-toolbar">' +
         '<button type="button" class="btn btn-primary btn-small" aria-haspopup="dialog" data-act="create-open">' + escapeHtml(T('addModule')) + '</button>' +
         (modules.length === 0
           ? '<button type="button" class="btn btn-secondary btn-small" data-act="init-defaults">' + escapeHtml(T('initDefaults')) + '</button>'
           : '<button type="button" class="btn btn-ghost btn-small" data-act="refresh-modules">' + escapeHtml(T('refreshList')) + '</button>') +
         '</div>' +
+        (ctx.worksheetMode ? '</div>' : '') +
         (modules.length === 0
           ? '<p class="hint">' + escapeHtml(T('modulesEmpty')) + '</p>'
           : '<div class="admin-list module-list"><div class="admin-row admin-head-row">' +
@@ -230,20 +236,34 @@
       return T(name ? 'icon-' + name : 'iconDefault');
     }
 
-    function iconPicker(key, current) {
+    function iconPicker(module) {
       if (!view.supportsModuleIcons) return '<p class="hint">' + escapeHtml(T('iconStorageUnavailable')) + '</p>';
+      var key = module.key;
+      var current = module.icon;
+      var directUpload = ctx.worksheetMode && ctx.uploadModuleIcon && module.rowId;
       var custom = window.ModuleIcons.isCustom(current);
       var selected = custom || window.ModuleIcons.svg(current) ? current : '';
       return '<details class="module-icon-picker">' +
-        '<summary><span class="module-icon-preview" aria-hidden="true">' + window.__moduleIcon({ key: key, icon: selected }) + '</span>' +
+        '<summary><span class="module-icon-preview" aria-hidden="true">' + window.__moduleIcon(module) + '</span>' +
         '<span>' + escapeHtml(T('moduleIcon')) + '</span><span class="module-icon-choice-label" data-icon-label>' +
-        escapeHtml(iconLabel(selected)) + '</span></summary>' +
+        escapeHtml(module.iconAttachmentUrl ? T('moduleIconAttachmentSelected') : iconLabel(selected)) + '</span></summary>' +
         '<div class="module-icon-tools"><input type="text" data-icon-search aria-label="' + escapeHtml(T('iconSearch')) +
-        '" placeholder="' + escapeHtml(T('iconSearch')) + '">' +
+        '" placeholder="' + escapeHtml(T('iconSearch')) + '">' + (ctx.worksheetMode ?
+        (directUpload ? '<button type="button" class="btn btn-secondary btn-small" data-pick-icon-attachment>' +
+          escapeHtml(T('manageIconAttachment')) + '</button>' +
+          '<input type="file" data-icon-attachment-file accept=".ico,.png,.jpg,.jpeg,.webp" hidden>' : '') +
+        '</div>' +
+        (directUpload ? '<div class="module-icon-upload-hint" data-icon-attachment-pending hidden>' +
+          '<span data-icon-attachment-name></span> <button type="button" class="btn btn-primary btn-small" data-confirm-icon-attachment>' +
+          escapeHtml(T('confirmIconUpload')) + '</button></div>' : '') +
+        (ctx.openModuleAttachments && module.rowId ? '<button type="button" class="btn btn-ghost btn-small" data-manage-icon-attachment>' +
+          escapeHtml(T(directUpload ? 'editIconAttachmentRecord' : 'manageIconAttachment')) + '</button>' : '') +
+        (!module.rowId ? '<p class="module-icon-upload-hint">' +
+          escapeHtml(T('moduleIconAttachmentCreateHint')) + '</p>' : '') :
         '<button type="button" class="btn btn-secondary btn-small" data-upload-icon>' + escapeHtml(T('iconUpload')) + '</button>' +
         '<input type="file" data-icon-file accept="image/png,image/jpeg,image/webp,.ico,image/x-icon,image/vnd.microsoft.icon" hidden></div>' +
         '<p class="module-icon-upload-hint">' + escapeHtml(T('iconUploadHint')) + '</p>' +
-        '<p class="module-icon-upload-status" data-icon-status role="status" hidden></p>' +
+        '<p class="module-icon-upload-status" data-icon-status role="status" hidden></p>') +
         '<fieldset class="module-icon-options" aria-label="' + escapeHtml(T('moduleIcon')) + '">' +
         '<label class="module-icon-option" data-icon-option="custom"' + (custom ? '' : ' hidden') +
         '><input type="radio" name="icon" value="' + (custom ? escapeHtml(current) : '') + '"' + (custom ? ' checked' : '') +
@@ -352,7 +372,13 @@
         '<input type="text" id="nmKey" name="key" maxlength="100" value="' + escapeHtml(current.key || '') + '"' +
         (editing ? ' readonly' : ' aria-describedby="nmKeyHint"') + '>' +
         (editing ? '' : '<p class="module-field-hint" id="nmKeyHint">' + escapeHtml(T('moduleKeyHint')) + '</p>') +
-        '</div></div>' + iconPicker(current.key, current.icon) +
+        '</div>' + (view.supportsModuleDocumentation ?
+          '<div class="field module-documentation-field"><label class="field-label" for="nmDocumentationUrl">' + escapeHtml(T('moduleDocumentationUrl')) + '</label>' +
+          '<input type="text" id="nmDocumentationUrl" name="documentationUrl" inputmode="url" placeholder="https://&hellip;" maxlength="2000" aria-describedby="nmDocumentationUrlHint nmDocumentationUrlError" value="' +
+          escapeHtml(current.documentationUrl || '') + '">' +
+          '<p class="module-field-hint" id="nmDocumentationUrlHint">' + escapeHtml(T('moduleDocumentationHint')) + '</p>' +
+          '<p class="module-field-error" id="nmDocumentationUrlError" role="status"></p></div>' : '') +
+        '</div>' + iconPicker(current) +
         '<p class="admin-notice" data-module-error role="alert" hidden></p></div>' +
         '<footer class="module-form-footer">' +
         '<label class="check"><input type="checkbox" name="visible"' +
@@ -368,9 +394,11 @@
       var modeControl = form.elements.namedItem('openMode');
       var sortControl = form.elements.namedItem('sortOrder');
       var urlControl = form.elements.namedItem('externalUrl');
+      var documentationControl = form.elements.namedItem('documentationUrl');
       var keyControl = form.elements.namedItem('key');
       var checkedFields = new Set();
       var validatedFields = [nameControl, sortControl, urlControl];
+      if (documentationControl) validatedFields.push(documentationControl);
       var urlHint = form.querySelector('#nmUrlHint');
       var urlRequired = form.querySelector('label[for="nmUrl"] .module-required');
 
@@ -389,6 +417,9 @@
         if (input === urlControl) {
           if (!value && input.required) message = T('moduleUrlRequired');
           else if (value && (!/^https?:\/\//i.test(value) || !URL.canParse(value))) message = T('invalidExternalUrl');
+        }
+        if (input === documentationControl && value && !ctx.normalizeDocumentationUrl(value)) {
+          message = T('moduleUrlFormat');
         }
         fieldError(input, message);
         return !message;
@@ -420,10 +451,17 @@
 
       var picker = form.querySelector('.module-icon-picker');
       var processingIcon = false;
+      var iconChanged = false;
       if (picker) {
         var search = picker.querySelector('[data-icon-search]');
         var fileInput = picker.querySelector('[data-icon-file]');
         var uploadButton = picker.querySelector('[data-upload-icon]');
+        var attachmentButton = picker.querySelector('[data-manage-icon-attachment]');
+        var chooseAttachment = picker.querySelector('[data-pick-icon-attachment]');
+        var attachmentInput = picker.querySelector('[data-icon-attachment-file]');
+        var attachmentPending = picker.querySelector('[data-icon-attachment-pending]');
+        var confirmAttachment = picker.querySelector('[data-confirm-icon-attachment]');
+        var pendingFile;
         var uploadStatus = picker.querySelector('[data-icon-status]');
         var customOption = picker.querySelector('[data-icon-option="custom"]');
         var customRadio = customOption.querySelector('input');
@@ -440,13 +478,77 @@
         }
         search.addEventListener('input', filterIcons);
         search.addEventListener('keydown', function (event) { if (event.key === 'Enter') event.preventDefault(); });
-        uploadButton.addEventListener('click', function () { if (!view.busy) fileInput.click(); });
+        async function refreshIconAttachment() {
+          var data = await api().get('/api/site/modules');
+          var refreshed = data.modules.find(function (item) { return item.rowId === current.rowId; });
+          if (refreshed && dialog.open) {
+            current.iconAttachmentUrl = refreshed.iconAttachmentUrl;
+            updateIconPreview();
+          }
+          requestData('modules');
+          ctx.refreshModules();
+        }
+        chooseAttachment?.addEventListener('click', function () { attachmentInput.click(); });
+        attachmentInput?.addEventListener('change', function () {
+          var file = attachmentInput.files[0];
+          attachmentInput.value = '';
+          if (!file) return;
+          pendingFile = null;
+          attachmentPending.hidden = true;
+          if (!/\.(ico|png|jpe?g|webp)$/i.test(file.name)) return showError(T('iconUploadFormat'));
+          if (!file.size || file.size > 2 * 1024 * 1024) return showError(T('iconUploadSize'));
+          error.hidden = true;
+          pendingFile = file;
+          attachmentPending.querySelector('[data-icon-attachment-name]').textContent = file.name;
+          attachmentPending.hidden = false;
+        });
+        confirmAttachment?.addEventListener('click', async function () {
+          if (!pendingFile || processingIcon || view.busy) return;
+          processingIcon = true;
+          error.hidden = true;
+          confirmAttachment.disabled = chooseAttachment.disabled = submit.disabled = true;
+          if (attachmentButton) attachmentButton.disabled = true;
+          try {
+            await ctx.uploadModuleIcon(current.rowId, pendingFile);
+            pendingFile = null;
+            attachmentPending.hidden = true;
+            await refreshIconAttachment();
+            toast(T('moduleSaved'));
+          } catch (err) {
+            var reason = {
+              attachment_ticket_invalid: 'iconAttachmentTicketFailed',
+              attachment_upload_network: 'iconAttachmentNetworkFailed',
+              worksheet_write_failed: 'iconAttachmentWriteFailed'
+            }[err.message] || 'iconAttachmentUploadFailed';
+            var status = /^attachment_upload_failed:(\d{3})$/.exec(err.message);
+            if (dialog.open) showError(T(reason) + (status ? ' (' + status[1] + ')' : ''));
+          } finally {
+            processingIcon = false;
+            confirmAttachment.disabled = chooseAttachment.disabled = submit.disabled = false;
+            if (attachmentButton) attachmentButton.disabled = false;
+          }
+        });
+        attachmentButton?.addEventListener('click', async function () {
+          if (view.busy || attachmentButton.disabled) return;
+          attachmentButton.disabled = true;
+          try {
+            var result = await ctx.openModuleAttachments(current.rowId);
+            if (result?.action === 'delete' && dialog.open) dialog.close();
+            await refreshIconAttachment();
+          } catch (err) {
+            if (dialog.open) showError(err.message || T('unknownError'));
+          } finally {
+            attachmentButton.disabled = false;
+          }
+        });
+        uploadButton?.addEventListener('click', function () { if (!view.busy) fileInput.click(); });
         function setUploadStatus(key, failed) {
+          if (!uploadStatus) return;
           uploadStatus.hidden = !key;
           uploadStatus.textContent = key ? T(key) : '';
           uploadStatus.classList.toggle('is-error', Boolean(failed));
         }
-        fileInput.addEventListener('change', async function () {
+        fileInput?.addEventListener('change', async function () {
           var file = fileInput.files[0];
           fileInput.value = '';
           if (!file || processingIcon || view.busy) return;
@@ -473,11 +575,15 @@
             submit.disabled = uploadButton.disabled = false;
           }
         });
+        function updateIconPreview() {
+          var icon = picker.querySelector('input[name="icon"]:checked')?.value || '';
+          picker.querySelector('summary .module-icon-preview').innerHTML = window.__moduleIcon({ ...current, icon: icon });
+          picker.querySelector('[data-icon-label]').textContent = current.iconAttachmentUrl ? T('moduleIconAttachmentSelected') : iconLabel(icon);
+        }
         picker.addEventListener('change', function (event) {
           if (event.target.name !== 'icon') return;
-          var icon = event.target.value;
-          picker.querySelector('summary .module-icon-preview').innerHTML = window.__moduleIcon({ key: current.key, icon: icon });
-          picker.querySelector('[data-icon-label]').textContent = iconLabel(icon);
+          iconChanged = true;
+          updateIconPreview();
           if (!processingIcon) setUploadStatus();
         });
       }
@@ -502,6 +608,10 @@
           openMode: data.get('openMode'),
           externalUrl: String(data.get('externalUrl') || '').trim()
         };
+        if (documentationControl) {
+          var documentationUrl = ctx.normalizeDocumentationUrl(data.get('documentationUrl'));
+          if (documentationUrl !== (current.documentationUrl || '')) payload.documentationUrl = documentationUrl;
+        }
         if (editing) {
           payload.rowId = module.rowId;
         } else {
@@ -515,7 +625,7 @@
         var sort = data.get('sortOrder');
         if (sort !== '') payload.sortOrder = Number(sort);
         var icon = data.get('icon');
-        if (icon !== null && icon !== (current.icon || '')) payload.icon = icon;
+        if (iconChanged && icon !== null && icon !== (current.icon || '')) payload.icon = icon;
         error.hidden = true;
         view.busy = true;
         submit.disabled = true;
@@ -827,6 +937,7 @@
       target.innerHTML =
         noticeHtml('config') +
         '<div class="policy-heading"><h3 id="policyTitle">' + escapeHtml(T('policyTitle')) + '</h3>' +
+        (ctx.pluginMode ? '<p class="hint">' + escapeHtml(T('pluginPolicyHint')) + '</p>' : '') +
         (usesDefaultRules ? '<p class="hint">' + escapeHtml(T('policyDefaultNotice')) + '</p>' : '') +
         '</div><form class="admin-form" id="policyForm" aria-labelledby="policyTitle">' +
         '<div class="form-grid">' +
