@@ -24,7 +24,7 @@ npm ci
 mdye build
 ```
 
-联调时在 `hap-view-plugin/` 运行 `mdye start`，把输出的脚本地址加载到明道云视图的「开发调试」。Git 分支用于管理源码，目标视图通过明道云的提交历史选择运行版本。 [明道云视图插件开发文档](https://help.mingdao.com/extensions/developer/view/)
+联调时在 `hap-view-plugin/` 运行 `npm start`。命令会启动 `mdye` 调试服务，将它输出的脚本地址加载到明道云视图的「开发调试」。Git 分支用于管理源码，目标视图通过明道云的提交历史选择运行版本。 [明道云视图插件开发文档](https://help.mingdao.com/extensions/developer/view/)
 
 ## 独立站点
 

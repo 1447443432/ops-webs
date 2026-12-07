@@ -1,6 +1,7 @@
 import { api, apis, config, env, utils } from "mdye";
 import siteHtml from "!!raw-loader!../../frontend/index.html";
 import "../../frontend/styles.css";
+import "./styles.css";
 import worksheetToolkit from "./worksheet.mjs";
 import serviceToolkit from "./service.mjs";
 

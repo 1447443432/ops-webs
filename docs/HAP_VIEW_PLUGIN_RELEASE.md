@@ -20,7 +20,7 @@ npm ci
 mdye build
 ```
 
-联调时在同一目录运行 `mdye start`，把输出的脚本地址填入目标视图的「开发调试」。优先核对实际加载的脚本、应用角色及 SDK 返回的字段。工作表交互调试方法见 [浏览器联调步骤](../.agents/skills/hap-view-browser-debug/SKILL.md)。
+联调时在同一目录运行 `npm start`，把 `mdye` 输出的脚本地址填入目标视图的「开发调试」。优先核对实际加载的脚本、应用角色及 SDK 返回的字段。工作表交互调试方法见 [浏览器联调步骤](../.agents/skills/hap-view-browser-debug/SKILL.md)。
 
 ## 提交、生效与回退
 
