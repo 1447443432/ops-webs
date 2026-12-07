@@ -46,6 +46,7 @@
       modulesError: null,
       supportsModuleIcons: false,
       supportsModuleDocumentation: false,
+      moduleDescriptionLimit: 0,
       accounts: undefined,
       accountsError: null,
       policy: undefined,
@@ -117,6 +118,8 @@
             view.modules = Array.isArray(data.modules) ? data.modules : [];
             view.supportsModuleIcons = data.supportsModuleIcons === true && Boolean(window.ModuleIcons);
             view.supportsModuleDocumentation = data.supportsModuleDocumentation === true;
+            view.moduleDescriptionLimit = Number.isInteger(data.moduleDescriptionLimit) && data.moduleDescriptionLimit > 0
+              ? data.moduleDescriptionLimit : 0;
           })
           .catch(function (err) {
             view.modulesError = err;
@@ -346,6 +349,7 @@
       dialog.className = 'module-dialog';
       dialog.setAttribute('aria-labelledby', 'moduleDialogTitle');
       var required = '<span class="module-required" aria-hidden="true">' + escapeHtml(T('formRequired')) + '</span>';
+      var descriptionLimit = view.moduleDescriptionLimit;
       dialog.innerHTML = '<form class="module-dialog-form" autocomplete="off" novalidate>' +
         '<header class="module-dialog-header"><h3 id="moduleDialogTitle">' + escapeHtml(T(editing ? 'editModule' : 'addModule')) + '</h3>' +
         '<button type="button" class="btn btn-ghost btn-small module-dialog-close" data-close aria-label="' + escapeHtml(T('close')) + '">&times;</button></header>' +
@@ -372,7 +376,15 @@
         '<input type="text" id="nmKey" name="key" maxlength="100" value="' + escapeHtml(current.key || '') + '"' +
         (editing ? ' readonly' : ' aria-describedby="nmKeyHint"') + '>' +
         (editing ? '' : '<p class="module-field-hint" id="nmKeyHint">' + escapeHtml(T('moduleKeyHint')) + '</p>') +
-        '</div>' + (view.supportsModuleDocumentation ?
+        '</div>' + (descriptionLimit ?
+          '<div class="field module-description-field"><label class="field-label" for="nmDescription">' + escapeHtml(T('moduleDescription')) + '</label>' +
+          '<input type="text" id="nmDescription" name="description" maxlength="' + descriptionLimit +
+          '" aria-describedby="nmDescriptionHint nmDescriptionError" value="' + escapeHtml(current.description || '') + '">' +
+          '<div class="module-description-help"><p class="module-field-hint" id="nmDescriptionHint">' +
+          escapeHtml(T('moduleDescriptionHint', { max: descriptionLimit })) + '</p>' +
+          '<span class="module-description-count" id="nmDescriptionCount" aria-hidden="true"></span></div>' +
+          '<p class="module-field-error" id="nmDescriptionError" role="status"></p></div>' : '') +
+        (view.supportsModuleDocumentation ?
           '<div class="field module-documentation-field"><label class="field-label" for="nmDocumentationUrl">' + escapeHtml(T('moduleDocumentationUrl')) + '</label>' +
           '<input type="text" id="nmDocumentationUrl" name="documentationUrl" inputmode="url" placeholder="https://&hellip;" maxlength="2000" aria-describedby="nmDocumentationUrlHint nmDocumentationUrlError" value="' +
           escapeHtml(current.documentationUrl || '') + '">' +
@@ -395,15 +407,19 @@
       var sortControl = form.elements.namedItem('sortOrder');
       var urlControl = form.elements.namedItem('externalUrl');
       var documentationControl = form.elements.namedItem('documentationUrl');
+      var descriptionControl = form.elements.namedItem('description');
+      var descriptionCount = form.querySelector('#nmDescriptionCount');
       var keyControl = form.elements.namedItem('key');
+      var descriptionLimitHit = false;
       var checkedFields = new Set();
       var validatedFields = [nameControl, sortControl, urlControl];
       if (documentationControl) validatedFields.push(documentationControl);
+      if (descriptionControl) validatedFields.push(descriptionControl);
       var urlHint = form.querySelector('#nmUrlHint');
       var urlRequired = form.querySelector('label[for="nmUrl"] .module-required');
 
-      function fieldError(input, message) {
-        form.querySelector('#' + input.id + 'Error').textContent = message;
+      function fieldError(input, message, notice) {
+        form.querySelector('#' + input.id + 'Error').textContent = message || notice;
         if (message) input.setAttribute('aria-invalid', 'true');
         else input.removeAttribute('aria-invalid');
       }
@@ -412,6 +428,7 @@
         checkedFields.add(input);
         var value = input.value.trim();
         var message = '';
+        var notice = '';
         if (input === nameControl && !value) message = T('invalidModuleName');
         if (input === sortControl && !input.validity.valid) message = T('invalidModuleSort');
         if (input === urlControl) {
@@ -421,8 +438,24 @@
         if (input === documentationControl && value && !ctx.normalizeDocumentationUrl(value)) {
           message = T('moduleUrlFormat');
         }
-        fieldError(input, message);
+        if (input === descriptionControl) {
+          var length = input.value.length;
+          descriptionCount.textContent = length + ' / ' + descriptionLimit;
+          input.toggleAttribute('data-limit-hit', descriptionLimitHit);
+          if (length > descriptionLimit) message = T('moduleDescriptionTooLong', { max: descriptionLimit });
+          else if (descriptionLimitHit) notice = T('moduleDescriptionAtLimit', { max: descriptionLimit });
+        }
+        fieldError(input, message, notice);
         return !message;
+      }
+
+      function descriptionBaseLength() {
+        return descriptionControl.value.length - (descriptionControl.selectionEnd - descriptionControl.selectionStart);
+      }
+
+      function checkDescriptionInsertion(text, baseLength = descriptionBaseLength()) {
+        descriptionLimitHit = baseLength + text.replace(/[\r\n]/g, '').length > descriptionLimit;
+        validateField(descriptionControl);
       }
 
       function syncUrlRequirement() {
@@ -434,10 +467,34 @@
 
       validatedFields.forEach(function (input) {
         input.addEventListener('blur', function () { validateField(input); });
-        input.addEventListener('input', function () {
-          if (checkedFields.has(input)) validateField(input);
+        input.addEventListener('input', function (event) {
+          if (checkedFields.has(input) && (input !== descriptionControl || !event.isComposing)) validateField(input);
         });
       });
+      if (descriptionControl) {
+        var compositionBase = 0;
+        descriptionControl.addEventListener('beforeinput', function (event) {
+          if (event.isComposing) return;
+          if (!event.inputType.startsWith('insert')) {
+            descriptionLimitHit = false;
+            return;
+          }
+          var text = event.data ?? event.dataTransfer?.getData('text/plain');
+          if (typeof text === 'string') checkDescriptionInsertion(text);
+        });
+        descriptionControl.addEventListener('paste', function (event) {
+          var text = event.clipboardData?.getData('text/plain');
+          if (text) checkDescriptionInsertion(text);
+        });
+        descriptionControl.addEventListener('compositionstart', function () {
+          compositionBase = descriptionBaseLength();
+        });
+        descriptionControl.addEventListener('compositionend', function (event) {
+          if (event.data) checkDescriptionInsertion(event.data, compositionBase);
+          else validateField(descriptionControl);
+        });
+        validateField(descriptionControl);
+      }
       modeControl.addEventListener('change', syncUrlRequirement);
       keyControl.addEventListener('input', syncUrlRequirement);
       syncUrlRequirement();
@@ -611,6 +668,10 @@
         if (documentationControl) {
           var documentationUrl = ctx.normalizeDocumentationUrl(data.get('documentationUrl'));
           if (documentationUrl !== (current.documentationUrl || '')) payload.documentationUrl = documentationUrl;
+        }
+        if (descriptionControl) {
+          var description = descriptionControl.value.trim();
+          if (description !== (current.description || '')) payload.description = description;
         }
         if (editing) {
           payload.rowId = module.rowId;

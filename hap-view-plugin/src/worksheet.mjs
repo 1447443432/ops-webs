@@ -7,17 +7,18 @@ const fields = {
   name: "6b0956e69d68901ba4a192db", key: "6b0957bdc6718e4e9eb1d77e",
   visible: "6b0957bdc6718e4e9eb1d77f", sort: "6b0956e69d68901ba4a192e0",
   mode: "6b0957bdc6718e4e9eb1d780", url: "6b0956e69d68901ba4a192de",
-  documentation: "6b0e5be15249743bc64557c9",
+  documentation: "6b0e5be15249743bc64557c9", description: "6b168a42c155ae3ec84c64d6",
   type: "6b0957bdc6718e4e9eb1d77d", icon: "6b0956e69d68901ba4a192df",
   iconAttachment: "6b0957bdc6718e4e9eb1d781",
   policy: "6b0957bdc6718e4e9eb1d784"
 };
 const publicNames = { name: "模块名称", key: "内置标识", visible: "是否显示", sort: "排序号",
-  icon: "内置图标标识", documentation: "规则文档链接" };
+  icon: "内置图标标识", documentation: "规则文档链接", description: "模块简介" };
 const sharedBuiltinKeys = ["base64-encode", "base64-decode", "password-generator"];
 const builtinKeys = [...sharedBuiltinKeys, "prometheus-config"];
 const modes = new Map([["iframe", "embed"], ["newWindow", "new_window"], ["external", "external_link"]]);
 const defaults = { minLength: 8, maxLength: 64, requireLetter: true, requireDigit: true, requireSymbol: false };
+const descriptionLimit = 48;
 
 function policyValues(body) {
   if (!body || !Number.isInteger(body.minLength) || !Number.isInteger(body.maxLength) ||
@@ -102,10 +103,12 @@ export default function worksheetToolkit(config, api, env = {}, storage, utils =
         if (!row.rowid || (publicAllowed && !builtinKeys.includes(key)) ||
             (sharedToolkit && !builtinKeys.includes(key) && !externalUrl)) continue;
         const mode = [...modes].find(([, value]) => value === option(row[fields.mode]))?.[0] || "iframe";
+        const description = row[columns.description];
         items.set(row.rowid, {
           rowId: row.rowid, key, name: String(row[columns.name] || "").trim(), visible: visibility === show,
           sortOrder: row[columns.sort] === "" || row[columns.sort] == null ? null : Number(row[columns.sort]),
           openMode: mode, externalUrl,
+          description: typeof description === "string" ? description.trim() : "",
           documentationUrl: columns.documentation ? webUrl(row[columns.documentation]) : "",
           icon: String(row[columns.icon] || ""),
           iconAttachmentUrl: columns.iconAttachment ? imageAttachmentUrl(row[columns.iconAttachment]) : ""
@@ -204,6 +207,12 @@ export default function worksheetToolkit(config, api, env = {}, storage, utils =
       if (value && (!/^https?:\/\//i.test(value) || !url || url.length > 2000)) fail("invalid_parameter", 400);
       values.push(["documentation", 2, url]);
     }
+    if (Object.hasOwn(body, "description")) {
+      if (typeof body.description !== "string") fail("invalid_parameter", 400);
+      const description = body.description.trim();
+      if (description.length > descriptionLimit || /[\r\n]/.test(description)) fail("invalid_parameter", 400);
+      values.push(["description", 2, description]);
+    }
     if (creating) values.push(["type", 9, "module_config"]);
     await write(values, current?.rowId);
     return { ok: true };
@@ -236,15 +245,21 @@ export default function worksheetToolkit(config, api, env = {}, storage, utils =
           const list = await modules();
           if (sharedToolkit) return { modules: list };
           const builtins = list.filter(({ visible, key }) => visible && builtinKeys.includes(key));
-          if (publicAllowed && builtins.some(({ documentationUrl }) => documentationUrl)) {
-            return { modules: builtins.map(({ key, documentationUrl }) => ({
-              rowId: "builtin-" + key, key, visible: true, documentationUrl
+          if (builtins.some(({ description, documentationUrl }) => description || (publicAllowed && documentationUrl))) {
+            return { modules: builtins.map(({ key, description, documentationUrl }) => ({
+              rowId: "builtin-" + key, key, visible: true, documentationUrl: publicAllowed ? documentationUrl : "",
+              ...(description ? { description } : {})
             })) };
           }
           return { keys: builtins.map(({ key }) => key) };
         }
         if (path === "/api/site/modules" && signedIn) {
-          return { modules: await modules(), supportsModuleIcons: admin(), supportsModuleDocumentation: admin() };
+          return {
+            modules: await modules(),
+            supportsModuleIcons: admin(),
+            supportsModuleDocumentation: admin(),
+            moduleDescriptionLimit: admin() ? descriptionLimit : 0
+          };
         }
         if (path === "/api/auth/policy" && admin()) {
           const record = await policyRecord();

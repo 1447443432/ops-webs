@@ -13,8 +13,8 @@
 
   var STRINGS = {
     zh: {
-      docTitle: '运维工具集 · Ops Toolkit',
-      siteName: '运维工具集',
+      docTitle: '工具集 · Toolkit',
+      siteName: '工具集',
       navTools: '工具',
       navAria: '工具导航',
       navEncode: 'Base64 编码',
@@ -32,7 +32,7 @@
       themeDark: '深色',
       themeLight: '浅色',
 
-      'gate.checking': '正在加载工具站…',
+      'gate.checking': '正在加载工具集…',
       'gate.failedTitle': '暂时无法校验访问策略',
       'gate.failedMsg': '无法读取本站访问策略，请检查网络连接后重试。',
       'gate.retry': '重试',
@@ -209,8 +209,8 @@
     },
 
     en: {
-      docTitle: 'Ops Toolkit',
-      siteName: 'Ops Toolkit',
+      docTitle: 'Toolkit',
+      siteName: 'Toolkit',
       navTools: 'Tools',
       navAria: 'Tool navigation',
       navEncode: 'Base64 Encode',
@@ -228,7 +228,7 @@
       themeDark: 'Dark',
       themeLight: 'Light',
 
-      'gate.checking': 'Loading Ops Toolkit…',
+      'gate.checking': 'Loading Toolkit…',
       'gate.failedTitle': 'Unable to check site access policy',
       'gate.failedMsg': 'The site access policy could not be loaded. Check your connection and try again.',
       'gate.retry': 'Retry',
@@ -404,8 +404,8 @@
       'err.promHideInvalid': 'The third field accepts True, False or empty only.'
     },
     ja: {
-      docTitle: '運用ツール集 · Ops Toolkit',
-      siteName: '運用ツール集',
+      docTitle: 'ツール集 · Toolkit',
+      siteName: 'ツール集',
       navTools: 'ツール',
       navAria: 'ツールナビゲーション',
       navEncode: 'Base64 エンコード',
@@ -422,7 +422,7 @@
       themeDark: 'ダーク',
       themeLight: 'ライト',
 
-      'gate.checking': '運用ツールを読み込んでいます…',
+      'gate.checking': 'ツール集を読み込んでいます…',
       'gate.failedTitle': 'サイトのアクセス設定を確認できません',
       'gate.failedMsg': '接続を確認して、もう一度お試しください。',
       'gate.retry': '再試行',

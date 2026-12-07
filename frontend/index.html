@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <base href="/">
-<meta name="description" content="运维工具集：容器配置 Base64 编解码、密码生成器与 Prometheus 采集配置生成器，全部在浏览器本地完成。">
-<title>运维工具集 · Ops Toolkit</title>
+<meta name="description" content="容器配置 Base64 编解码、密码生成器与 Prometheus 采集配置生成器，全部在浏览器本地运行。">
+<title>工具集 · Toolkit</title>
 <link rel="icon" type="image/png" href="favicon.png?v=30">
 <script src="theme-init.js?v=30"></script>
-<link rel="stylesheet" href="styles.css?v=47">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 <div class="access-gate is-loading" id="accessGate">
   <div class="access-gate-card">
-    <p class="access-gate-title" id="accessGateTitle" role="status">正在加载工具站…</p>
+    <p class="access-gate-title" id="accessGateTitle" role="status">正在加载工具集…</p>
     <p class="access-gate-msg" id="accessGateMsg" hidden></p>
     <button type="button" class="btn btn-primary" id="accessRetryBtn" data-i18n="gate.retry" hidden>重试</button>
   </div>
@@ -24,9 +24,15 @@
 
 <header class="topbar" hidden>
   <div class="brand">
-    <span class="brand-mark" aria-hidden="true">&gt;_</span>
+    <span class="brand-mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 8h14l2 5v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5l2-5Z"/>
+        <path d="M9 8V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2M3 13h18"/>
+        <rect x="10.5" y="11.5" width="3" height="3" rx="0.5" fill="var(--topbar-bg)"/>
+      </svg>
+    </span>
     <div class="brand-text">
-      <h1 data-i18n="siteName">运维工具集</h1>
+      <h1 data-i18n="siteName">工具集</h1>
     </div>
   </div>
   <div class="topbar-actions">
@@ -478,11 +484,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=49"></script>
+<script src="i18n.js?v=50"></script>
 <script src="tools-core.js?v=49"></script>
-<script src="module-icons.js?v=36"></script>
-<script src="site-auth.js?v=47"></script>
-<script src="site-admin.js?v=47"></script>
+<script src="module-icons.js?v=37"></script>
+<script src="site-auth.js?v=49"></script>
+<script src="site-admin.js?v=49"></script>
 <script src="app.js?v=49"></script>
 </body>
 </html>

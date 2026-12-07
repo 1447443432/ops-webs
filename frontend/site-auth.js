@@ -177,6 +177,10 @@
       moduleShowInNav: '向非管理员显示',
       moduleOpenMode: '打开方式',
       moduleExternalUrl: '外部链接',
+      moduleDescription: '模块简介',
+      moduleDescriptionHint: '最多 {max} 字，填写后显示在侧栏工具名下方。',
+      moduleDescriptionTooLong: '简介超过 {max} 字，请缩短后保存。',
+      moduleDescriptionAtLimit: '已达到 {max} 字上限，超出的内容未输入。',
       moduleDocumentationUrl: '规则文档链接',
       moduleDocumentationHint: '填写后在工具标题旁显示。',
       confirmShowModule: '确认显示',
@@ -402,6 +406,10 @@
       moduleShowInNav: 'Show to non-admin users',
       moduleOpenMode: 'Open mode',
       moduleExternalUrl: 'External URL',
+      moduleDescription: 'Module description',
+      moduleDescriptionHint: 'Up to {max} characters. Appears below the tool name in the sidebar.',
+      moduleDescriptionTooLong: 'Shorten the description to {max} characters before saving.',
+      moduleDescriptionAtLimit: 'The {max}-character limit was reached. Extra text was blocked.',
       moduleDocumentationUrl: 'Rule documentation URL',
       moduleDocumentationHint: 'Shown beside the tool title when provided.',
       confirmShowModule: 'Confirm visibility',
@@ -627,6 +635,10 @@
       moduleShowInNav: '管理者以外にも表示する',
       moduleOpenMode: '開き方',
       moduleExternalUrl: '外部 URL',
+      moduleDescription: 'モジュールの説明',
+      moduleDescriptionHint: '最大 {max} 文字。入力するとサイドバーのツール名の下に表示されます。',
+      moduleDescriptionTooLong: '保存するには、説明を {max} 文字以内にしてください。',
+      moduleDescriptionAtLimit: '上限の {max} 文字に達したため、超過分は入力されませんでした。',
       moduleDocumentationUrl: 'ルール文書の URL',
       moduleDocumentationHint: '入力するとツールの見出しの横に表示されます。',
       confirmShowModule: '表示する',
@@ -1146,7 +1158,10 @@
       var builtin = builtinModule(module.key);
       var tool = builtin ? builtin.tool : 'external';
       var title = builtin ? I18N.translate(lang(), builtin.titleKey) : module.name || T('externalModule');
-      var desc = builtin ? I18N.translate(lang(), builtin.descKey) : moduleModeLabel(module);
+      var desc = module.description ?? '';
+      if (!nativeWorksheet && module.description == null) {
+        desc = builtin ? I18N.translate(lang(), builtin.descKey) : moduleModeLabel(module);
+      }
       var active = state.route.name === 'tools' &&
         (builtin ? state.activeTool === tool : state.activeExternalRow === module.rowId);
       return { module: module, tool: tool, title: title, desc: desc, active: active };
@@ -1163,6 +1178,7 @@
     var html = list.slice(start, start + NAV_PAGE_SIZE).map(function (item) {
       var hidden = item.module.visible === false;
       var label = hidden ? item.title + ' · ' + T('navHiddenTool') : item.title;
+      if (item.desc) label += ' · ' + item.desc;
       return '<button type="button" class="nav-item"' +
         ' data-tool="' + escapeHtml(item.tool) + '"' +
         (item.tool === 'external' ? ' data-row="' + escapeHtml(item.module.rowId) + '"' : '') +
@@ -1171,7 +1187,8 @@
         '<span class="nav-icon" aria-hidden="true">' + moduleIcon(item.module) + '</span>' +
         (hidden ? '<span class="nav-hidden-icon" aria-hidden="true">' +
           '<svg viewBox="0 0 24 24"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.3A11.8 11.8 0 0 1 12 5c5 0 8.5 4.5 9 7-.3 1.1-1 2.3-2 3.4M6.3 6.3C4.5 7.6 3.3 9.8 3 12c.5 2.5 4 7 9 7 1.5 0 2.8-.4 4-1"/></svg></span>' : '') +
-        '<span class="nav-text"><strong>' + escapeHtml(item.title) + '</strong><small>' + escapeHtml(item.desc) + '</small></span>' +
+        '<span class="nav-text"><strong>' + escapeHtml(item.title) + '</strong>' +
+        (item.desc ? '<small>' + escapeHtml(item.desc) + '</small>' : '') + '</span>' +
         '</button>';
     }).join('');
     if (list.length === 0) {

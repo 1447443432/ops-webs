@@ -51,8 +51,10 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
   // Built-in marks are separate from the icons that can be saved in module settings.
   var toolShapes = {
-    "base64-encode": '<rect x="2" y="6" width="12" height="12" rx="2"/><text x="8" y="14.5" font-size="7" font-weight="700" font-family="monospace" fill="currentColor" stroke="none" text-anchor="middle">64</text><path d="M17 12h5m-2-3 3 3-3 3"/>',
-    "base64-decode": '<rect x="10" y="6" width="12" height="12" rx="2"/><text x="16" y="14.5" font-size="7" font-weight="700" font-family="monospace" fill="currentColor" stroke="none" text-anchor="middle">64</text><path d="M7 12H2m2-3-3 3 3 3"/>'
+    "base64-encode": '<path d="M4 3h6.5L14 6.5V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="currentColor" fill-opacity=".12"/>' +
+      '<path d="M10.5 3v3.5H14M6.5 10l-2 2.5 2 2.5m3-5 2 2.5-2 2.5M17 12h5m-2.5-2.5L22 12l-2.5 2.5"/>',
+    "base64-decode": '<path d="M12 3h6.5L22 6.5V19a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="currentColor" fill-opacity=".12"/>' +
+      '<path d="M18.5 3v3.5H22M13 10.5h6m-6 3.5h6m-6 3.5h4M2 12h5m-2.5-2.5L7 12l-2.5 2.5"/>'
   };
 
   // Prometheus and Kafka use the artwork already shipped by MDIS OPS.
@@ -115,9 +117,11 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
         var mark = brandMarks[name];
         return '<svg class="brand-icon brand-icon--' + name + '" viewBox="' + mark.viewBox + '" aria-hidden="true">' + mark.paths + '</svg>';
       }
-      var shape = Object.hasOwn(shapes, name) ? shapes[name] : Object.hasOwn(toolShapes, name) ? toolShapes[name] : '';
+      var isToolIcon = Object.hasOwn(toolShapes, name);
+      var shape = isToolIcon ? toolShapes[name] : Object.hasOwn(shapes, name) ? shapes[name] : '';
       return shape
-        ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shape + '</svg>'
+        ? '<svg' + (isToolIcon ? ' class="tool-icon tool-icon--' + name + '"' : '') +
+          ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shape + '</svg>'
         : '';
     }
   });
