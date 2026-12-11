@@ -54,7 +54,9 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
     "base64-encode": '<path d="M4 3h6.5L14 6.5V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="currentColor" fill-opacity=".12"/>' +
       '<path d="M10.5 3v3.5H14M6.5 10l-2 2.5 2 2.5m3-5 2 2.5-2 2.5M17 12h5m-2.5-2.5L22 12l-2.5 2.5"/>',
     "base64-decode": '<path d="M12 3h6.5L22 6.5V19a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="currentColor" fill-opacity=".12"/>' +
-      '<path d="M18.5 3v3.5H22M13 10.5h6m-6 3.5h6m-6 3.5h4M2 12h5m-2.5-2.5L7 12l-2.5 2.5"/>'
+      '<path d="M18.5 3v3.5H22M13 10.5h6m-6 3.5h6m-6 3.5h4M2 12h5m-2.5-2.5L7 12l-2.5 2.5"/>',
+    "maximize": '<path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/>',
+    "minimize": '<path d="M5 12h14"/>'
   };
 
   // Prometheus and Kafka use the artwork already shipped by MDIS OPS.

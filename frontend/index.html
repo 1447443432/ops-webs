@@ -9,7 +9,7 @@
 <title>工具集 · Toolkit</title>
 <link rel="icon" type="image/png" href="favicon.png?v=30">
 <script src="theme-init.js?v=30"></script>
-<link rel="stylesheet" href="styles.css?v=50">
+<link rel="stylesheet" href="styles.css?v=60">
 </head>
 <body>
 <div class="access-gate is-loading" id="accessGate">
@@ -134,22 +134,44 @@
             </div>
             <input type="text" id="encodePath" class="path-input" data-i18n-placeholder="encode.pathPlaceholder" placeholder="/usr/local/MDPrivateDeployment/sso/extend.json" autocomplete="off" spellcheck="false" aria-describedby="encodeError">
             <p class="input-feedback" id="encodeError" role="status" aria-atomic="true"></p>
-            <div class="row-head spaced">
-              <h3><label for="encodeContent" data-i18n="encode.contentLabel">配置文件内容</label></h3>
-            </div>
-            <textarea id="encodeContent" rows="9" data-i18n-placeholder="encode.contentPlaceholder" placeholder="粘贴配置内容" spellcheck="false"></textarea>
+            <section class="editor-area" id="encodeContentArea" aria-labelledby="encodeContentTitle">
+              <div class="row-head spaced">
+                <div class="config-heading">
+                  <h3 id="encodeContentTitle"><label for="encodeContent" data-i18n="encode.contentLabel">配置文件内容</label></h3>
+                  <div class="editor-actions">
+                    <button type="button" class="btn btn-ghost btn-small" data-config-check data-i18n="config.validate" disabled>校验</button>
+                    <button type="button" class="btn btn-secondary btn-small" data-config-beautify data-i18n="config.format" disabled>格式化</button>
+                  </div>
+                  <span class="config-kind" data-config-kind hidden></span>
+                  <p class="config-feedback" id="encodeConfigFeedback" data-config-feedback role="status" aria-atomic="true"></p>
+                  <details class="config-error-list" hidden>
+                    <summary data-i18n="config.errorLocations">错误位置</summary>
+                    <ul></ul>
+                  </details>
+                </div>
+              </div>
+              <div class="editor-surface">
+                <button type="button" class="btn btn-ghost btn-small btn-fullscreen" data-fullscreen-toggle aria-controls="encodeContentArea" aria-pressed="false" aria-label="全屏">
+                  <span class="tool-inline-icon" data-tool-icon="maximize" aria-hidden="true"></span>
+                </button>
+                <textarea id="encodeContent" data-line-numbers rows="9" data-i18n-placeholder="encode.contentPlaceholder" placeholder="粘贴配置内容" spellcheck="false" aria-describedby="encodeConfigFeedback"></textarea>
+              </div>
+            </section>
           </section>
-          <section class="split-pane editor-output-pane">
+          <section class="split-pane editor-output-pane editor-area" id="encodeResultArea" aria-labelledby="encodeResultTitle">
             <div class="row-head">
               <h3 id="encodeResultTitle" data-i18n="encode.resultTitle">生成的环境变量</h3>
               <button type="button" class="btn btn-primary btn-small" id="copyEncodeBtn" disabled data-i18n="common.copy">复制</button>
             </div>
-            <div class="editor-result">
+            <div class="editor-result editor-surface">
               <pre id="encodeResultPre" class="editor-result-code" role="region" aria-labelledby="encodeResultTitle" tabindex="0" hidden><code id="encodeResult"></code></pre>
               <p class="editor-result-empty" id="encodePlaceholder">
                 <span class="tool-mark" data-tool-icon="terminal" aria-hidden="true"></span>
                 <span data-i18n="encode.placeholder">填写文件路径并粘贴配置内容后，自动生成环境变量</span>
               </p>
+              <button type="button" class="btn btn-ghost btn-small btn-fullscreen" data-fullscreen-toggle aria-controls="encodeResultArea" aria-pressed="false" aria-label="全屏">
+                <span class="tool-inline-icon" data-tool-icon="maximize" aria-hidden="true"></span>
+              </button>
             </div>
           </section>
         </div>
@@ -179,12 +201,17 @@
       </div>
 
       <div class="tool-card editor-card decode-card">
-        <section class="decode-input-pane">
+        <section class="decode-input-pane editor-area" id="decodeInputArea" aria-labelledby="decodeInputTitle">
           <div class="row-head">
-            <h3><label for="decodeInput" data-i18n="decode.inputLabel">环境变量</label></h3>
+            <h3 id="decodeInputTitle"><label for="decodeInput" data-i18n="decode.inputLabel">环境变量</label></h3>
             <button type="button" class="btn btn-small btn-clear" id="clearDecodeBtn" data-i18n="common.clearAll" disabled>清空全部</button>
           </div>
-          <textarea id="decodeInput" rows="9" data-i18n-placeholder="decode.inputPlaceholder" placeholder="粘贴完整的环境变量" spellcheck="false" aria-describedby="decodeInputError"></textarea>
+          <div class="editor-surface">
+            <button type="button" class="btn btn-ghost btn-small btn-fullscreen" data-fullscreen-toggle aria-controls="decodeInputArea" aria-pressed="false" aria-label="全屏">
+              <span class="tool-inline-icon" data-tool-icon="maximize" aria-hidden="true"></span>
+            </button>
+            <textarea id="decodeInput" rows="9" data-i18n-placeholder="decode.inputPlaceholder" placeholder="粘贴完整的环境变量" spellcheck="false" aria-describedby="decodeInputError"></textarea>
+          </div>
           <div class="input-feedback" id="decodeInputError" role="status" aria-atomic="true"></div>
         </section>
 
@@ -195,12 +222,31 @@
           </div>
           <input type="text" id="decodePath" class="path-input editor-result-field" readonly disabled data-i18n-placeholder="decode.pathPlaceholder" placeholder="解码后显示文件路径">
 
-          <div class="row-head spaced">
-            <h3><label for="decodeBody" data-i18n="decode.contentLabel">配置文件内容</label></h3>
-            <button type="button" class="btn btn-secondary btn-small" id="copyBodyBtn" disabled data-i18n="common.copy">复制</button>
-          </div>
-          <textarea id="decodeBody" class="editor-result-field" readonly disabled rows="9" data-i18n-placeholder="decode.contentPlaceholder" placeholder="解码后显示配置内容"></textarea>
-          <p class="field-msg" id="decodeBodyError"></p>
+          <section class="editor-area" id="decodeBodyArea" aria-labelledby="decodeBodyTitle">
+            <div class="row-head spaced">
+              <div class="config-heading">
+                <h3 id="decodeBodyTitle"><label for="decodeBody" data-i18n="decode.contentLabel">配置文件内容</label></h3>
+                <div class="editor-actions">
+                  <button type="button" class="btn btn-ghost btn-small" data-config-check data-i18n="config.validate" disabled>校验</button>
+                  <button type="button" class="btn btn-secondary btn-small" data-config-beautify data-i18n="config.format" disabled>格式化</button>
+                </div>
+                <span class="config-kind" data-config-kind hidden></span>
+                <p class="config-feedback" id="decodeConfigFeedback" data-config-feedback role="status" aria-atomic="true"></p>
+                <details class="config-error-list" hidden>
+                  <summary data-i18n="config.errorLocations">错误位置</summary>
+                  <ul></ul>
+                </details>
+              </div>
+              <button type="button" class="btn btn-secondary btn-small" id="copyBodyBtn" disabled data-i18n="common.copy">复制</button>
+            </div>
+            <div class="editor-surface">
+              <button type="button" class="btn btn-ghost btn-small btn-fullscreen" data-fullscreen-toggle aria-controls="decodeBodyArea" aria-pressed="false" aria-label="全屏">
+                <span class="tool-inline-icon" data-tool-icon="maximize" aria-hidden="true"></span>
+              </button>
+              <textarea id="decodeBody" class="editor-result-field" data-line-numbers readonly disabled rows="9" data-i18n-placeholder="decode.contentPlaceholder" placeholder="解码后显示配置内容" aria-describedby="decodeConfigFeedback"></textarea>
+            </div>
+            <p class="field-msg" id="decodeBodyError"></p>
+          </section>
         </section>
       </div>
     </section>
@@ -422,7 +468,7 @@
               <button type="button" class="btn btn-ghost btn-small" id="yamlCommandBtn" aria-pressed="false" disabled data-i18n="prom.showCommand">写入命令</button>
               <button type="button" class="btn btn-ghost btn-small" id="copyYamlBtn" disabled data-i18n="common.copy">复制</button>
               <button type="button" class="btn btn-ghost btn-small" id="downloadYamlBtn" disabled data-i18n="common.download">下载</button>
-              <button type="button" class="btn btn-ghost btn-small" id="fullscreenYamlBtn" aria-pressed="false" data-i18n="common.fullscreen">全屏</button>
+              <button type="button" class="btn btn-ghost btn-small" id="fullscreenYamlBtn" data-fullscreen-toggle aria-controls="yamlPanel" aria-pressed="false" data-i18n="common.fullscreen">全屏</button>
             </div>
           </header>
           <pre class="yaml-pre" id="yamlPre" tabindex="0" hidden><code id="yamlPlain"></code></pre>
@@ -484,11 +530,15 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="i18n.js?v=50"></script>
+<script src="i18n.js?v=54"></script>
 <script src="tools-core.js?v=49"></script>
-<script src="module-icons.js?v=37"></script>
+<script src="config-parsers.js?v=2"></script>
+<script src="config-text.js?v=5"></script>
+<script src="config-editor-runtime.js?v=1"></script>
+<script src="config-editor.js?v=1"></script>
+<script src="module-icons.js?v=39"></script>
 <script src="site-auth.js?v=49"></script>
 <script src="site-admin.js?v=49"></script>
-<script src="app.js?v=49"></script>
+<script src="app.js?v=57"></script>
 </body>
 </html>

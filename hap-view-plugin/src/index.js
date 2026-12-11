@@ -27,6 +27,9 @@ plugin.navigation = {
 window.__opsToolkitPlugin = plugin;
 window.I18N = require("../../frontend/i18n.js");
 window.OpsTools = require("../../frontend/tools-core.js");
+window.ConfigText = require("../../frontend/config-text.js");
+window.OpsConfigEditor = require("../../frontend/config-editor-runtime.js");
+require("../../frontend/config-editor.js");
 window.ModuleIcons = require("../../frontend/module-icons.js");
 require("../../frontend/theme-init.js");
 require("../../frontend/site-auth.js");

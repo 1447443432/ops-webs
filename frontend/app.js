@@ -8,6 +8,7 @@
 
   var I18N = window.I18N;
   var T = window.OpsTools;
+  var ConfigText = window.ConfigText;
   var plugin = Boolean(window.__opsToolkitPlugin);
 
   var languageTags = { zh: 'zh-CN', en: 'en', ja: 'ja' };
@@ -289,6 +290,140 @@
     if (APP_STARTED) return;
     APP_STARTED = true;
 
+  var configLinePanels = new WeakMap();
+
+  function bindConfigActions(areaId, field, applyFormat) {
+    var area = document.getElementById(areaId);
+    var kind = area.querySelector('[data-config-kind]');
+    var validateButton = area.querySelector('[data-config-check]');
+    var formatButton = area.querySelector('[data-config-beautify]');
+    var feedback = area.querySelector('[data-config-feedback]');
+    var errorList = area.querySelector('.config-error-list');
+    var locations = errorList.querySelector('ul');
+    var lastValue;
+    var inspection;
+    var report;
+    var lines;
+    var editor;
+
+    function revealIssue(line, column) {
+      (editor || lines)?.revealLine(line, column);
+    }
+
+    function syncLines(revealError) {
+      var issues = report?.result.issues ?? [];
+      var points = issues.flatMap(function (issue) { return issue.related ? [issue, issue.related] : [issue]; });
+      var expanded = area.classList.contains('is-fullscreen');
+      if (expanded && (editor || inspection?.format === 'JSON')) {
+        if (!editor) {
+          lines?.close();
+          lines = null;
+          editor = window.mountConfigEditor(area, field, inspection.format, t);
+        }
+        editor.sync(inspection.format, points);
+      } else {
+        editor?.close();
+        editor = null;
+        if (points.length || expanded) {
+          if (!lines) lines = mountEditorLines(field);
+          lines.setErrorLines(Array.from(new Set(points.map(function (point) { return point.line; }))));
+        } else {
+          lines?.close();
+          lines = null;
+        }
+      }
+      if (revealError && issues.length) revealIssue(issues[0].line, issues[0].column);
+    }
+
+    function issueDetail(issue) {
+      if (!issue?.reason) return '';
+      var related = issue.related;
+      var key = issue.reason === 'missingOpening' && related ? 'missingOpeningAt' : issue.reason;
+      var detail = t('config.brackets.' + key, {
+        ...issue, relatedLine: related?.line, relatedColumn: related?.column, relatedToken: related?.token
+      });
+      if (key !== 'jsonParentheses' && [issue.token, issue.expected, related?.token].some(function (token) {
+        return token === '(' || token === ')';
+      })) detail += ' · ' + t('config.brackets.jsonParentheses');
+      return ' · ' + detail;
+    }
+
+    function renderFeedback() {
+      var result = report?.result;
+      var issues = result?.issues ?? [];
+      feedback.textContent = report ? t(report.key, { ...result, count: issues.length }) : '';
+      if (issues.length === 1) feedback.textContent += issueDetail(issues[0]);
+      feedback.toggleAttribute('data-error', result?.ok === false);
+      errorList.hidden = issues.length < 2;
+      if (errorList.hidden) {
+        errorList.open = false;
+        locations.replaceChildren();
+        return;
+      }
+      var items = document.createDocumentFragment();
+      issues.forEach(function (issue) {
+        var item = document.createElement('li');
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-ghost btn-small';
+        button.dataset.line = String(issue.line);
+        button.dataset.column = String(issue.column);
+        button.textContent = t('config.errorAt', issue) + issueDetail(issue);
+        item.appendChild(button);
+        items.appendChild(item);
+      });
+      locations.replaceChildren(items);
+    }
+
+    function refresh() {
+      if (field.value === lastValue) return;
+      lastValue = field.value;
+      inspection = ConfigText.inspect(lastValue);
+      kind.textContent = inspection.format;
+      kind.hidden = !inspection.format;
+      validateButton.disabled = formatButton.disabled = inspection.code === 'empty';
+      report = null;
+      renderFeedback();
+      syncLines();
+    }
+
+    function run(formatOutput) {
+      refresh();
+      var result = formatOutput ? ConfigText.inspect(field.value, true) : inspection;
+      if (result.code === 'empty') return;
+      if (formatOutput && result.ok) {
+        applyFormat(result.text);
+        refresh();
+      }
+      var key = result.ok ? (formatOutput ? 'formatted' : 'valid')
+        : result.issues?.length > 1 ? 'invalidMany' : result.line ? 'invalidAt' : result.code;
+      report = { key: 'config.' + key, result: result };
+      renderFeedback();
+      syncLines(true);
+    }
+
+    field.addEventListener('input', function () {
+      if (!report) return;
+      report = null;
+      renderFeedback();
+      syncLines();
+    });
+    locations.addEventListener('click', function (event) {
+      var button = event.target.closest('button');
+      if (!button) return;
+      errorList.open = false;
+      errorList.querySelector('summary').focus({ preventScroll: true });
+      revealIssue(Number(button.dataset.line), Number(button.dataset.column));
+    });
+    errorList.addEventListener('focusout', function (event) {
+      if (!errorList.contains(event.relatedTarget)) errorList.open = false;
+    });
+    validateButton.addEventListener('click', function () { run(false); });
+    formatButton.addEventListener('click', function () { run(true); });
+    configLinePanels.set(area, syncLines);
+    return { refresh: refresh, renderFeedback: renderFeedback };
+  }
+
   /* ------------------------------------------------------------------ *
    * 工具一：配置文件 Base64 编码（自动生成）
    * ------------------------------------------------------------------ */
@@ -302,9 +437,14 @@
   var copyEncodeBtn = document.getElementById('copyEncodeBtn');
   var clearEncodeBtn = document.getElementById('clearEncodeBtn');
   var currentEncode = '';
+  var encodeConfig = bindConfigActions('encodeContentArea', encodeContentEl, function (text) {
+    encodeContentEl.value = text;
+    updateEncode();
+  });
 
   function updateEncode() {
     if (!encodePathEl) return;
+    encodeConfig.refresh();
     var path = encodePathEl.value.trim();
     var content = encodeContentEl.value;
     var pathError = path ? T.validateFilePath(path) : '';
@@ -354,10 +494,7 @@
       if (event.inputType === 'insertFromPaste') formatEncodeContent();
       onEncodeInput();
     });
-    encodeContentEl.addEventListener('change', function () {
-      formatEncodeContent();
-      updateEncode();
-    });
+    encodeContentEl.addEventListener('change', updateEncode);
 
     clearEncodeBtn.addEventListener('click', function () {
       encodePathEl.value = '';
@@ -389,6 +526,11 @@
   var copyPathBtn = document.getElementById('copyPathBtn');
   var copyBodyBtn = document.getElementById('copyBodyBtn');
   var clearDecodeBtn = document.getElementById('clearDecodeBtn');
+  var decodeFormatOverride = null;
+  var decodeConfig = bindConfigActions('decodeBodyArea', decodeBodyEl, function (text) {
+    decodeBodyEl.value = text;
+    decodeFormatOverride = { input: decodeInputEl.value.trim(), text: text };
+  });
 
   function resetDecodeOutput() {
     decodePathEl.value = '';
@@ -398,6 +540,7 @@
     decodeBodyEl.disabled = true;
     copyPathBtn.disabled = true;
     copyBodyBtn.disabled = true;
+    decodeConfig.refresh();
   }
 
   function showDecodeError(code, text) {
@@ -419,6 +562,7 @@
     resetDecodeOutput();
 
     var text = decodeInputEl.value.trim();
+    if (decodeFormatOverride?.input !== text) decodeFormatOverride = null;
     clearDecodeBtn.disabled = !decodeInputEl.value;
     if (!text) return;
 
@@ -443,14 +587,16 @@
       decodePathEl.placeholder = t('decode.noPath');
     }
 
-    decodeBodyEl.value = T.formatJsonContent(decoded.body);
+    decodeBodyEl.value = decodeFormatOverride?.text ?? T.formatJsonContent(decoded.body);
     decodeBodyEl.disabled = decoded.body === '';
     copyBodyBtn.disabled = decoded.body === '';
+    decodeConfig.refresh();
   }
 
   if (decodeInputEl) {
     var debouncedDecode = debounce(updateDecode, 200);
     decodeInputEl.addEventListener('input', function () {
+      decodeFormatOverride = null;
       clearDecodeBtn.disabled = !decodeInputEl.value;
       resetDecodeOutput();
       debouncedDecode();
@@ -738,7 +884,6 @@
   };
 
   var promGroupsEl = document.getElementById('promGroups');
-  var yamlPanel = document.getElementById('yamlPanel');
   var yamlPre = document.getElementById('yamlPre');
   var yamlPlain = document.getElementById('yamlPlain');
   var yamlEmpty = document.getElementById('yamlEmpty');
@@ -748,12 +893,10 @@
   var copyYamlBtn = document.getElementById('copyYamlBtn');
   var yamlCommandBtn = document.getElementById('yamlCommandBtn');
   var downloadYamlBtn = document.getElementById('downloadYamlBtn');
-  var fullscreenYamlBtn = document.getElementById('fullscreenYamlBtn');
   var clearPromBtn = document.getElementById('clearPromBtn');
 
   var currentYaml = '';
   var showYamlCommand = false;
-  var isFullscreen = false;
 
   function yamlPreviewText() {
     return showYamlCommand
@@ -894,21 +1037,6 @@
     }
   }
 
-  function syncFullscreenButton() {
-    if (!fullscreenYamlBtn) return;
-    fullscreenYamlBtn.textContent = t(isFullscreen ? 'common.exitFullscreen' : 'common.fullscreen');
-    fullscreenYamlBtn.setAttribute('aria-pressed', isFullscreen ? 'true' : 'false');
-    fullscreenYamlBtn.setAttribute('title', t(isFullscreen ? 'common.exitFullscreen' : 'common.fullscreen'));
-  }
-
-  function setFullscreen(on) {
-    if (!yamlPanel || !fullscreenYamlBtn) return;
-    isFullscreen = on;
-    yamlPanel.classList.toggle('is-fullscreen', on);
-    document.body.classList.toggle('has-fullscreen', on);
-    syncFullscreenButton();
-  }
-
   if (promGroupsEl) {
     var kubernetesFields = promCard('kubernetes').querySelectorAll('[data-kubernetes-field]');
     kubernetesFields.forEach(function (field) {
@@ -968,10 +1096,6 @@
       }
     });
 
-    fullscreenYamlBtn.addEventListener('click', function () {
-      setFullscreen(!isFullscreen);
-    });
-
     clearPromBtn.addEventListener('click', function () {
       var ok = window.confirm(t('prom.clearConfirm'));
       if (!ok) return;
@@ -987,6 +1111,180 @@
 
     updatePrometheus();
   }
+
+  /* ------------------------------------------------------------------ *
+   * 编辑区域全屏
+   * ------------------------------------------------------------------ */
+
+  var fullscreenButtons = document.querySelectorAll('[data-fullscreen-toggle]');
+  var fullscreen = null;
+
+  function syncFullscreenButton(button) {
+    var active = fullscreen?.button === button;
+    var label = t(active ? 'common.exitFullscreen' : 'common.fullscreen');
+    button.setAttribute('aria-pressed', String(active));
+    button.title = label;
+    var icon = button.querySelector('.tool-inline-icon');
+    if (icon) {
+      icon.innerHTML = window.ModuleIcons.svg(active ? 'minimize' : 'maximize');
+      button.setAttribute('aria-label', label);
+    } else {
+      button.textContent = label;
+    }
+  }
+
+  function mountEditorLines(editor) {
+    var surface = editor.parentElement;
+    var gutter = document.createElement('div');
+    var track = document.createElement('div');
+    gutter.className = 'editor-line-gutter';
+    gutter.setAttribute('aria-hidden', 'true');
+    track.className = 'editor-line-track';
+    gutter.appendChild(track);
+    editor.after(gutter);
+
+    var lastValue = null;
+    var errorRows = [];
+    var errorRanges = [];
+    function syncScroll() {
+      var scrollTop = editor.scrollTop;
+      var viewHeight = editor.clientHeight;
+      track.style.transform = 'translateY(' + -scrollTop + 'px)';
+      var stops = [];
+      for (var range of errorRanges) {
+        var start = Math.max(0, range.top - scrollTop);
+        var end = Math.min(viewHeight, range.bottom - scrollTop);
+        if (start >= viewHeight) break;
+        if (start >= end) continue;
+        stops.push('transparent ' + start + 'px', 'var(--danger-soft) ' + start + 'px ' + end + 'px',
+          'transparent ' + end + 'px');
+      }
+      if (stops.length) {
+        editor.style.setProperty('--editor-error-background', 'linear-gradient(to bottom, ' + stops.join(', ') + ')');
+      } else {
+        editor.style.removeProperty('--editor-error-background');
+      }
+    }
+
+    function resizeTrack() {
+      var style = getComputedStyle(editor);
+      track.style.width = editor.clientWidth + 'px';
+      ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize',
+        'padding', 'whiteSpace', 'wordBreak', 'overflowWrap'].forEach(function (property) {
+        track.style[property] = style[property];
+      });
+      var trackTop = errorRows.length ? track.getBoundingClientRect().top : 0;
+      errorRanges = errorRows.map(function (row) {
+        var bounds = row.getBoundingClientRect();
+        return { top: bounds.top - trackTop, bottom: bounds.bottom - trackTop };
+      });
+      syncScroll();
+    }
+
+    function refresh() {
+      if (editor.value === lastValue) return;
+      lastValue = editor.value;
+      var lines = lastValue.split('\n');
+      var digits = Math.max(2, String(lines.length).length);
+      surface.style.setProperty('--editor-line-digits', String(digits));
+      // Mirror wrapping so a logical line gets one number even if it spans several screen rows.
+      var rows = document.createDocumentFragment();
+      lines.forEach(function (line, index) {
+        var row = document.createElement('div');
+        row.dataset.line = String(index + 1);
+        row.textContent = line || '\u200b';
+        rows.appendChild(row);
+      });
+      track.replaceChildren(rows);
+      errorRows = [];
+      resizeTrack();
+    }
+
+    function revealLine(line) {
+      var row = track.children[line - 1];
+      if (!row) return;
+      var top = row.offsetTop;
+      var viewHeight = editor.clientHeight;
+      if (top < editor.scrollTop || top + row.offsetHeight > editor.scrollTop + viewHeight) {
+        editor.scrollTop = Math.max(0, top - viewHeight / 3);
+      }
+      syncScroll();
+    }
+
+    var observer = new ResizeObserver(resizeTrack);
+    observer.observe(editor);
+    editor.addEventListener('input', refresh);
+    editor.addEventListener('change', refresh);
+    editor.addEventListener('scroll', syncScroll, { passive: true });
+    refresh();
+    return {
+      setErrorLines: function (lines) {
+        errorRows.forEach(function (row) { row.removeAttribute('data-line-error'); });
+        refresh();
+        errorRows = lines.map(function (line) { return track.children[line - 1]; }).filter(Boolean);
+        errorRows.forEach(function (row) { row.setAttribute('data-line-error', ''); });
+        resizeTrack();
+      },
+      revealLine: revealLine,
+      close: function () {
+        observer.disconnect();
+        editor.removeEventListener('input', refresh);
+        editor.removeEventListener('change', refresh);
+        editor.removeEventListener('scroll', syncScroll);
+        editor.style.removeProperty('--editor-error-background');
+        surface.style.removeProperty('--editor-line-digits');
+        gutter.remove();
+      }
+    };
+  }
+
+  function closeFullscreen(restorePosition) {
+    if (!fullscreen) return;
+    var previous = fullscreen;
+    fullscreen = null;
+    previous.panel.classList.remove('is-fullscreen');
+    document.body.classList.remove('has-fullscreen');
+    if (previous.buttonHome) {
+      previous.buttonHome.parent.insertBefore(previous.button, previous.buttonHome.next);
+    }
+    configLinePanels.get(previous.panel)?.();
+    previous.background.forEach(function (el) { el.inert = false; });
+    syncFullscreenButton(previous.button);
+    if (restorePosition) {
+      window.scrollTo(0, previous.scrollY);
+      previous.button.focus({ preventScroll: true });
+    }
+  }
+
+  fullscreenButtons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (fullscreen?.button === button) {
+        closeFullscreen(true);
+        return;
+      }
+      var panel = document.getElementById(button.getAttribute('aria-controls'));
+      if (!panel) return;
+      closeFullscreen();
+      var background = [];
+      var heading = panel.matches('.editor-area') ? panel.querySelector(':scope > .row-head') : null;
+      var buttonHome = heading ? { parent: button.parentElement, next: button.nextSibling } : null;
+      fullscreen = { button: button, buttonHome: buttonHome, panel: panel, background: background, scrollY: window.scrollY };
+      // Keep focus inside the expanded panel while its surrounding layout stays mounted.
+      for (var el = panel; el !== document.body; el = el.parentElement) {
+        for (var sibling of el.parentElement.children) {
+          if (sibling === el || sibling.inert || sibling === toastEl) continue;
+          sibling.inert = true;
+          background.push(sibling);
+        }
+      }
+      panel.classList.add('is-fullscreen');
+      document.body.classList.add('has-fullscreen');
+      if (heading) heading.append(button);
+      configLinePanels.get(panel)?.();
+      syncFullscreenButton(button);
+      button.focus({ preventScroll: true });
+    });
+  });
 
   /* ------------------------------------------------------------------ *
    * 导航
@@ -1015,7 +1313,7 @@
     panels.forEach(function (panel) {
       panel.hidden = panel.dataset.panel !== name;
     });
-    if (isFullscreen) setFullscreen(false);
+    closeFullscreen();
     closeNav();
     window.scrollTo(0, 0);
   }
@@ -1045,7 +1343,10 @@
 
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return;
-    if (isFullscreen) setFullscreen(false);
+    if (fullscreen) {
+      event.preventDefault();
+      closeFullscreen(true);
+    }
     closeNav();
   });
 
@@ -1062,7 +1363,9 @@
       renderHistory();
     }
     if (promGroupsEl) updatePrometheus();
-    syncFullscreenButton();
+    encodeConfig.renderFeedback();
+    decodeConfig.renderFeedback();
+    fullscreenButtons.forEach(syncFullscreenButton);
   };
 
   applyLanguage();
@@ -1082,7 +1385,7 @@
         card.querySelector('[data-group-toggle]').setAttribute('aria-checked', 'false');
         card.querySelectorAll('textarea, [data-kubernetes-field]').forEach(function (field) { field.value = ''; });
       });
-      if (isFullscreen) setFullscreen(false);
+      closeFullscreen();
       updatePrometheus();
     };
   }

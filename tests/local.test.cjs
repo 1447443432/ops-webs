@@ -10,6 +10,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { test } = require('node:test');
 const { createLocalServer } = require('../dev-server.cjs');
 const { decodeBase64ToText, decodeMountValue, encodeUtf8Base64, formatJsonContent, formatMountEntry, parseEnvInput } = require('../frontend/tools-core.js');
+const { inspect: inspectConfig } = require('../frontend/config-text.js');
 
 test('validates Base64 endings before trying to read UTF-8 config text', () => {
   const decode = (value) => decodeMountValue(parseEnvInput(value).value);
@@ -53,6 +54,112 @@ test('formats JSON config without changing its values', () => {
   assert.equal(formatJsonContent(' [ { "ok":true } ] '), '[\n  {\n    "ok": true\n  }\n]');
   assert.equal(formatJsonContent('server:\r\n  port: 8080\r\n'), 'server:\r\n  port: 8080\r\n');
   assert.equal(formatJsonContent('{ "draft":'), '{ "draft":');
+});
+
+test('recognizes pasted configuration and reports syntax errors without a file path', () => {
+  assert.deepEqual(inspectConfig('{"enabled":true}'), { format: 'JSON', ok: true });
+  assert.deepEqual(inspectConfig('enabled: true\n'), { format: 'YAML', ok: true });
+  assert.deepEqual(inspectConfig('{enabled: true}'), { format: 'YAML', ok: true });
+  assert.equal(inspectConfig('{"enabled":true,}', true).code, 'invalid');
+  const missingValue = inspectConfig('{\n  "service": }');
+  assert.equal(missingValue.format, 'JSON');
+  assert.equal(missingValue.code, 'invalid');
+  assert.equal(missingValue.line, 2);
+
+  const yamlError = inspectConfig('service:\n  ports: [80, 443\n', true);
+  assert.equal(yamlError.format, 'YAML');
+  assert.equal(yamlError.code, 'invalid');
+  assert.equal(yamlError.line, 3);
+  assert.equal(yamlError.text, undefined);
+  assert.equal(inspectConfig('service: *missing\n').code, 'invalid');
+  assert.equal(inspectConfig('name: one\nname: two\n').code, 'invalid');
+  assert.equal(inspectConfig('<settings>demo</settings>').code, 'unsupported');
+  assert.equal(inspectConfig('  \n').code, 'empty');
+});
+
+test('formats pasted configuration without changing numbers, comments or YAML references', () => {
+  assert.equal(inspectConfig('{"id":9223372036854775807}', true).text,
+    '{\n  "id": 9223372036854775807\n}');
+  const yaml = '# Demo settings\ndefaults: &default\n    id: 9223372036854775807\n' +
+    '    threshold: 0.1234567890123456789\nservice: *default\n---\nmode: "yes"\n';
+  const expected = yaml.replace(/^ {4}/gm, '  ');
+  assert.equal(inspectConfig(yaml, true).text, expected);
+  assert.equal(inspectConfig(expected, true).text, expected);
+});
+
+test('reports several syntax error locations in JSON and YAML without formatting invalid input', () => {
+  const json = '{\n  "a": {\n    "delay"22: 300\n  },\n  "b": {\n    "on"33: true\n  },\n  "c": {\n    "label"44: "sample"\n  }\n}';
+  const jsonResult = inspectConfig(json, true);
+  assert.equal(jsonResult.code, 'invalid');
+  assert.equal(jsonResult.text, undefined);
+  assert.deepEqual(jsonResult.issues, [
+    { line: 3, column: 12 }, { line: 6, column: 9 }, { line: 9, column: 12 }
+  ]);
+
+  const sameLine = inspectConfig('{\n  "a"11: 1, "b"22: 2,\n}');
+  assert.deepEqual(sameLine.issues, [
+    { line: 2, column: 6 }, { line: 2, column: 16 }, { line: 3, column: 1 }
+  ]);
+
+  const yaml = 'service:\n  name: first\n  name: second\n  missing: *one\n---\nlist:\n  value: *two\n  kind: A\n  kind: B\n';
+  const yamlResult = inspectConfig(yaml, true);
+  assert.equal(yamlResult.code, 'invalid');
+  assert.equal(yamlResult.text, undefined);
+  assert.deepEqual(yamlResult.issues, [
+    { line: 3, column: 3 }, { line: 4, column: 12 }, { line: 7, column: 10 }, { line: 9, column: 3 }
+  ]);
+});
+
+test('keeps a JSON object with a missing opening brace in the JSON validator', () => {
+  const fragment = '\r\n  "profile": "sample",\r\n  "options": {\r\n    "ready"33: false,\r\n    "rate"22: 300\r\n  }\r\n}\r\n';
+  const result = inspectConfig(fragment, true);
+  assert.equal(result.format, 'JSON');
+  assert.equal(result.code, 'invalid');
+  assert.equal(result.text, undefined);
+  assert.deepEqual(result.issues, [
+    { line: 1, column: 1, token: '{', reason: 'missingOpening', related: { line: 7, column: 1, token: '}' } },
+    { line: 4, column: 12 }, { line: 5, column: 11 }
+  ]);
+
+  const yaml = '"profile": "sample"\n"options": {"ready": false}\n';
+  assert.deepEqual(inspectConfig(yaml), { format: 'YAML', ok: true });
+  assert.deepEqual(inspectConfig('"label": true }\n'), { format: 'YAML', ok: true });
+});
+
+test('locates unmatched JSON brackets and reports parentheses outside strings', () => {
+  const missingEnd = inspectConfig('{\n  "items": [1]\n');
+  assert.deepEqual(missingEnd.issues, [
+    { line: 1, column: 1, token: '{', reason: 'unclosedBracket', expected: '}' }
+  ]);
+  const missingArrayEnd = inspectConfig('{\n  "items": [1\n}');
+  assert.deepEqual(missingArrayEnd.issues, [
+    { line: 2, column: 12, token: '[', reason: 'unclosedBefore', expected: ']', related: { line: 3, column: 1, token: '}' } }
+  ]);
+  const wrongEnd = inspectConfig('{\n  "items": 1\n]\n');
+  assert.deepEqual(wrongEnd.issues, [
+    { line: 3, column: 1, token: ']', reason: 'wrongClosing', expected: '}', related: { line: 1, column: 1, token: '{' } }
+  ]);
+  assert.deepEqual(inspectConfig('{})').issues, [
+    { line: 1, column: 3, token: ')', reason: 'unmatchedClosing', expected: '(' }
+  ]);
+  assert.deepEqual(inspectConfig('{"count": (1)}').issues, [
+    { line: 1, column: 11, token: '(', reason: 'jsonParentheses', related: { line: 1, column: 13, token: ')' } }
+  ]);
+  assert.equal(inspectConfig('{"count": (1}').issues[0].expected, ')');
+  assert.equal(inspectConfig('{"label":"([)] { \\"quote"}').ok, true);
+  assert.equal(inspectConfig('command: echo (demo)\n').ok, true);
+});
+
+test('finds foldable multiline JSON pairs despite unrelated syntax errors', () => {
+  const { jsonFolds } = require('../frontend/config-text.js');
+  const value = '{\r\n  "items": [\r\n    "] ( {",\r\n    {"value"22: 1}\r\n  ]\r\n';
+  const ranges = jsonFolds(value);
+  assert.equal(ranges.length, 1);
+  const [range] = ranges;
+  assert.equal(range.line, 2);
+  assert.equal(value.slice(range.from, range.to), '\r\n    "] ( {",\r\n    {"value"22: 1}');
+  assert.equal(value.slice(range.to), '\r\n  ]\r\n');
+  assert.deepEqual(jsonFolds('{\n}'), []);
 });
 
 test('local SQLite site handles the account and module lifecycle', async (t) => {

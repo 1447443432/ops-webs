@@ -1278,7 +1278,7 @@ input.pwd-length-input::-webkit-inner-spin-button { margin-left: 2px; }
 
 #yamlLineCount { white-space: nowrap; }
 
-.yaml-panel.is-fullscreen {
+:is(.yaml-panel, .editor-area).is-fullscreen {
   position: fixed;
   inset: 14px;
   top: 14px;
@@ -1341,10 +1341,11 @@ body.has-fullscreen { overflow: hidden; }
 .row-head.spaced { margin-top: 18px; }
 
 .base64-panel { container: base64-editor / inline-size; }
+.base64-panel:has(.editor-area.is-fullscreen) { container-type: normal; }
 
 .tool-card.editor-card {
   --editor-padding: clamp(14px, 1.6vw, 22px);
-  --editor-height: clamp(180px, 31dvh, 290px);
+  --editor-height: clamp(180px, 46dvh, 420px);
   --editor-result-bg: color-mix(in srgb, var(--accent) 7%, var(--panel));
   --editor-result-border: color-mix(in srgb, var(--accent) 16%, var(--border-strong));
   padding: 0;
@@ -1380,6 +1381,75 @@ body.has-fullscreen { overflow: hidden; }
 
 .editor-actions { display: flex; flex: none; align-items: center; gap: 6px; }
 
+.config-heading {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.config-kind {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel-2);
+  color: var(--text-dim);
+  font: 600 11px var(--mono);
+}
+
+.config-feedback {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.config-feedback:empty { display: none; }
+.config-feedback[data-error] { color: var(--danger); }
+
+.config-error-list summary {
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.config-error-list ul {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  inline-size: max-content;
+  max-inline-size: min(100%, 30rem);
+  max-block-size: min(240px, 35dvh);
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow-strong);
+}
+
+.config-error-list li button {
+  width: 100%;
+  min-height: 30px;
+  justify-content: flex-start;
+  border-color: transparent;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) {
+  .editor-area.is-fullscreen .config-error-list { position: relative; }
+  .editor-area.is-fullscreen .config-error-list ul { max-inline-size: min(48vi, 30rem); }
+}
+
 :is(.editor-output-pane, .pwd-result-row) .btn-primary:disabled,
 .history-row .btn-secondary:disabled,
 .btn-clear:disabled {
@@ -1404,10 +1474,39 @@ body.has-fullscreen { overflow: hidden; }
 
 .split-pane,
 .decode-input-pane,
-.decode-output-pane {
+.decode-output-pane,
+.editor-area {
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.editor-area { flex: 1 1 auto; }
+
+.editor-surface {
+  --editor-line-gutter: calc(12px + 8px * var(--editor-line-digits, 2));
+  --editor-line-padding: 10px;
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.editor-surface .btn-fullscreen {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border-radius: 7px;
+  background: var(--panel);
+  z-index: 1;
+}
+
+.btn-fullscreen[aria-pressed="true"] {
+  border-color: var(--accent-border);
+  color: var(--accent);
 }
 
 .editor-output-pane {
@@ -1466,6 +1565,11 @@ body.has-fullscreen { overflow: hidden; }
   outline-offset: 2px;
 }
 
+.editor-surface > :is(textarea, .editor-result-code) {
+  padding-inline-end: 42px;
+  scrollbar-width: thin;
+}
+
 .editor-result-empty {
   display: grid;
   justify-items: center;
@@ -1480,6 +1584,155 @@ body.has-fullscreen { overflow: hidden; }
 
 .editor-result-empty .tool-mark { width: 34px; height: 34px; border-radius: 9px; }
 .editor-result-empty .tool-mark svg { width: 17px; height: 17px; }
+
+.editor-area.is-fullscreen {
+  padding: var(--editor-padding);
+  padding-block-start: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow-strong), 0 0 0 100vmax var(--modal-backdrop);
+}
+
+.editor-area.is-fullscreen .row-head {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.editor-area.is-fullscreen > .row-head > :first-child { margin-inline-end: auto; }
+.editor-area.is-fullscreen > .row-head > button { align-self: flex-start; }
+
+.editor-area.is-fullscreen > .row-head > .btn-fullscreen {
+  flex: none;
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 0;
+}
+
+.editor-area.is-fullscreen .editor-surface { min-block-size: 0; }
+.editor-area.is-fullscreen textarea {
+  flex-basis: 0;
+  min-block-size: 0;
+  resize: none;
+}
+
+.editor-area.is-fullscreen textarea[data-line-numbers] {
+  padding-inline-start: calc(var(--editor-line-gutter) + var(--editor-line-padding));
+}
+
+.editor-line-gutter {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-start: 1px;
+  inline-size: var(--editor-line-gutter);
+  overflow: hidden;
+  border-inline-end: 1px solid var(--border);
+  border-radius: 8px 0 0 8px;
+  background: var(--panel-2);
+  pointer-events: none;
+  user-select: none;
+}
+
+.editor-area:not(.is-fullscreen) .editor-line-gutter { opacity: 0; }
+
+.editor-line-track { position: relative; }
+
+.editor-line-track > div {
+  position: relative;
+  visibility: hidden;
+}
+
+.editor-line-track > div::before {
+  content: attr(data-line);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: calc(100% + var(--editor-line-padding) + 6px);
+  color: var(--text-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  visibility: visible;
+}
+
+.editor-line-track > [data-line-error]::before {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.editor-surface > textarea[data-line-numbers] {
+  background-image: var(--editor-error-background, none);
+}
+
+.config-code-editor {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--inset);
+  color: var(--text);
+}
+
+.config-code-editor.is-readonly {
+  border-color: var(--editor-result-border);
+  background: var(--editor-result-bg);
+}
+
+.config-code-editor:focus-within { border-color: var(--editor-focus-color); }
+.config-code-editor > .cm-editor { block-size: 100%; }
+.config-code-editor > .cm-editor.cm-focused { outline: none; }
+
+.config-code-editor .cm-editor .cm-scroller {
+  font: 13.5px / 1.8 var(--mono);
+  scrollbar-width: thin;
+}
+
+.config-code-editor .cm-editor .cm-content {
+  padding-block: 10px;
+  padding-inline-end: 35px;
+  caret-color: var(--text);
+}
+
+.config-code-editor .cm-editor .cm-line { padding-inline: 8px; }
+.config-code-editor .cm-editor .cm-placeholder { color: var(--text-faint); }
+
+.config-code-editor .cm-editor .cm-gutters {
+  background: var(--panel-2);
+  border-inline-end: 1px solid var(--border);
+  color: var(--text-faint);
+}
+
+.config-code-editor .cm-lineNumbers .cm-gutterElement {
+  min-inline-size: 26px;
+  padding-inline: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.config-fold-toggle {
+  inline-size: 16px;
+  block-size: 20px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-dim);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.config-fold-toggle:hover { background: var(--accent-soft); color: var(--accent); }
+
+.config-code-editor .cm-editor .cm-foldPlaceholder {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.config-code-editor .config-code-error { background: var(--danger-soft); }
+.config-code-editor .config-code-error-number { color: var(--danger); font-weight: 700; }
+.config-code-editor .config-code-error-token { color: var(--danger); text-decoration: underline; }
 
 @container base64-editor (max-width: 680px) {
   .tool-card.editor-card { --editor-height: clamp(145px, 21vh, 190px); }
@@ -1777,7 +2030,7 @@ input[type="number"]:disabled {
   .code-block { font-size: 12px; padding: 12px; }
   .yaml-pre { font-size: 11.5px; padding: 12px; }
 
-  .yaml-panel.is-fullscreen { inset: 4px; top: 4px; }
+  :is(.yaml-panel, .editor-area).is-fullscreen { inset: 4px; top: 4px; }
 }
 
 @media (max-width: 420px) {

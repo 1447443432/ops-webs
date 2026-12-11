@@ -85,23 +85,23 @@
 }
 
 .editor-card .editor-result,
-.decode-input-pane > textarea {
+#decodeInput {
   background-color: var(--code-bg);
   color: var(--code-text);
   scrollbar-color: var(--code-outline) var(--code-bg);
 }
 
 .editor-card .editor-result,
-.decode-input-pane > textarea:not(:focus, [aria-invalid="true"]) {
+#decodeInput:not(:focus, [aria-invalid="true"]) {
   border-color: var(--code-outline);
 }
 
-.decode-input-pane > textarea::placeholder,
+#decodeInput::placeholder,
 .editor-result-empty {
   color: var(--code-muted);
 }
 
-.decode-input-pane > textarea:not([aria-invalid="true"]) {
+#decodeInput:not([aria-invalid="true"]) {
   --editor-focus-color: var(--accent-border);
 }
 
