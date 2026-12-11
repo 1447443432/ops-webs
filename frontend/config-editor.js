@@ -95,7 +95,7 @@
 
   global.mountConfigEditor = function (area, field, initialFormat, t) {
     var container = document.createElement('div');
-    container.className = 'config-code-editor' + (field.readOnly ? ' is-readonly' : '');
+    container.className = 'config-code-editor';
     var focused = field === document.activeElement;
     var scrollTop = field.scrollTop;
     var applying = false;

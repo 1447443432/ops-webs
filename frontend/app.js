@@ -298,7 +298,9 @@
     var validateButton = area.querySelector('[data-config-check]');
     var formatButton = area.querySelector('[data-config-beautify]');
     var feedback = area.querySelector('[data-config-feedback]');
+    var lineCount = area.querySelector('[data-config-lines]');
     var errorList = area.querySelector('.config-error-list');
+    var errorSummary = errorList.querySelector('summary');
     var locations = errorList.querySelector('ul');
     var lastValue;
     var inspection;
@@ -351,6 +353,7 @@
     function renderFeedback() {
       var result = report?.result;
       var issues = result?.issues ?? [];
+      lineCount.textContent = lastValue ? t('common.lineCount', { n: lastValue.split('\n').length }) : '';
       feedback.textContent = report ? t(report.key, { ...result, count: issues.length }) : '';
       if (issues.length === 1) feedback.textContent += issueDetail(issues[0]);
       feedback.toggleAttribute('data-error', result?.ok === false);
@@ -360,6 +363,7 @@
         locations.replaceChildren();
         return;
       }
+      errorSummary.textContent = feedback.textContent;
       var items = document.createDocumentFragment();
       issues.forEach(function (issue) {
         var item = document.createElement('li');
@@ -399,6 +403,7 @@
         : result.issues?.length > 1 ? 'invalidMany' : result.line ? 'invalidAt' : result.code;
       report = { key: 'config.' + key, result: result };
       renderFeedback();
+      errorList.open = !errorList.hidden;
       syncLines(true);
     }
 
@@ -411,12 +416,7 @@
     locations.addEventListener('click', function (event) {
       var button = event.target.closest('button');
       if (!button) return;
-      errorList.open = false;
-      errorList.querySelector('summary').focus({ preventScroll: true });
       revealIssue(Number(button.dataset.line), Number(button.dataset.column));
-    });
-    errorList.addEventListener('focusout', function (event) {
-      if (!errorList.contains(event.relatedTarget)) errorList.open = false;
     });
     validateButton.addEventListener('click', function () { run(false); });
     formatButton.addEventListener('click', function () { run(true); });
@@ -684,13 +684,16 @@
   function syncPasswordControls() {
     if (!pwdLengthNum) return { valid: false };
     var length = Number(pwdLengthNum.value);
-    var lengthValid = Number.isInteger(length) && length >= 8 && length <= 64;
+    var minLength = Number(pwdLengthRange.min);
+    var maxLength = Number(pwdLengthRange.max);
+    var lengthValid = Number.isInteger(length) && length >= minLength && length <= maxLength;
     var sets = getPasswordSets();
     var setsValid = sets.length > 0;
 
     if (pwdLengthNum.value !== '' && pwdLengthOut) pwdLengthOut.textContent = pwdLengthNum.value;
     if (lengthValid) {
       pwdLengthRange.value = String(length);
+      pwdLengthRange.style.setProperty('--range-progress', 100 * (length - minLength) / (maxLength - minLength) + '%');
       pwdLengthNum.removeAttribute('aria-invalid');
     } else {
       pwdLengthNum.setAttribute('aria-invalid', 'true');
@@ -1011,7 +1014,7 @@
       currentYaml = result.yaml;
       var preview = yamlPreviewText().trimEnd();
       yamlPlain.innerHTML = highlightYaml(preview);
-      yamlLineCount.textContent = t('prom.lineCount', { n: preview.split('\n').length });
+      yamlLineCount.textContent = t('common.lineCount', { n: preview.split('\n').length });
       yamlLineCount.hidden = false;
       yamlPre.hidden = false;
       yamlEmpty.hidden = true;
@@ -1301,6 +1304,9 @@
 
   function closeNav() {
     if (!sidebar || !navToggle) return;
+    if (sidebar.classList.contains('is-open') && sidebar.contains(document.activeElement)) {
+      navToggle.focus({ preventScroll: true });
+    }
     sidebar.classList.remove('is-open');
     navToggle.setAttribute('aria-expanded', 'false');
   }
